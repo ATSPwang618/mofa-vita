@@ -10,8 +10,8 @@ pub struct Profile {
 impl Profile {
     pub fn load(root: &Path) -> Result<Option<Self>> {
         let path = root.join("language-profile.txt");
-        if !path.exists() { return Ok(None); }
-        let text = std::fs::read_to_string(path).context("reading language profile")?;
+        if !knife_assets::exists(&path) { return Ok(None); }
+        let text = knife_assets::read_to_string(path).context("reading language profile")?;
         let mut lines = text.lines();
         ensure!(lines.next() == Some("knife-languages-v1"), "unknown language profile");
         let ids = lines.map(|line| {
@@ -19,7 +19,7 @@ impl Profile {
         }).collect::<Result<Vec<_>>>()?;
         ensure!(ids == [1, 2], "this compact profile requires English 1 and Chengkong Chinese 2");
         let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
-        for line in std::fs::read_to_string(root.join("ui-aliases.tsv")).context("reading UI aliases")?.lines() {
+        for line in knife_assets::read_to_string(root.join("ui-aliases.tsv")).context("reading UI aliases")?.lines() {
             let (base, name) = line.split_once('\t').context("invalid UI alias")?;
             aliases.entry(base.to_ascii_uppercase()).or_default().push(name.to_string());
         }

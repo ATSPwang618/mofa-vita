@@ -1,46 +1,79 @@
 # mofa-vita · 魔法使之夜
 
-**PS Vita 原生 GXM 引擎 · 960×540 演出与合成**
+**简体中文** · [English](README.en.md) · [日本語](README.ja.md) · [项目官网](https://atspwang618.github.io/myvita.github.io/mofa-vita/) · [文档](doc/README.md)
 
-[English](README.en.md) · [项目官网](https://atspwang618.github.io/myvita.github.io/mofa-vita/) · [实机演示](https://www.bilibili.com/video/BV1vUxn6nE59) · [文档](doc/README.md)
+《魔法使之夜》的 PS Vita 民间移植版，基于 [AuroraWright/knife](https://github.com/AuroraWright/knife) 0.9.4，采用原生 GXM 渲染，在 960×544 的屏幕上居中显示 960×540 画面。
 
-基于 [AuroraWright/knife](https://github.com/AuroraWright/knife) 0.9.4。
-引擎以 Rust 读取 Switch 游戏数据，在 Vita 的 960×544 屏幕上居中显示 960×540 画面，
-桌面 WGPU 后端保留用于开发。游戏数据、汉化、密钥和系统字体由使用者自行提供。
+## 发布与致谢
 
-## 安装
+**《魔法使之夜》PS Vita 民间移植版现已发布！**
 
-1. 用 VitaShell 安装配套的 `dist/mofa-vita.vpk`。
-2. 关闭游戏，将 `dist/ux0/` 内的内容按同名目录复制到设备 `ux0:`。
-   游戏数据位置为 `ux0:data/WitchontheHolyNight/assets/`。
-3. 完整替换 `assets`，保留上级目录中的存档和设置。程序与资源须来自同一次交付。
+- **主策划**：阡陌
+- **研发**：[@SpriteLisen](https://github.com/SpriteLisen) · [@DeQxJ00](https://github.com/DeQxJ00)
 
-当前资源采用 **70% 变体缩放、PVRTC2 4bpp / DXT 混合纹理**，
-音频存放在 `voice.mrg` 和 `bgm.mrg`，没有散装 `stream/`。
-清单和编译索引已经绑定，后续构建会检查一致性。
-具体操作见[安装与设置](doc/08-素材与安装.md)。
+从 2023 年 6 月到 2026 年 11 月，三年多的时间里，我们一直想做一件事：把《魔法使之夜》的故事带到 PS Vita 上。
 
-## 构建与制作资源
+[这支宣传片](https://www.bilibili.com/video/BV1kmWj6mEDb)记录了这段旅程的一部分。我们用原生 GXM 渲染 960×540 的演出画面，配上澄空的中文文本。希望当熟悉的音乐响起，冬夜的街景在掌心亮起时，大家能再次感受到《魔法使之夜》的美好。५꒰۶⁎⁼̴̀ω⁼̴́⁎꒱۶
 
-- [制作完整资源](doc/10-Switch原版资源提取.md)：入口 `prepare-mofa-vita.py`，
-  合成本体与更新，并优先使用澄空 MOD 的同名文件。
-- [构建 VPK](doc/03-构建与工具链.md)：使用 VitaSDK、固定 Rust 工具链及同步后的资源元数据。
-- [诊断与性能日志](doc/06-性能采集与分析.md)：核对实际运行版本、配置、资源失败及设备日志。
+感谢每一位参与开发、提供帮助和一路支持我们的朋友。特别感谢 [@Sprite-Lisen](https://space.bilibili.com/7367622)、[@初代NPC](https://space.bilibili.com/21196046)、[@LXG好费劲](https://space.bilibili.com/2114977209)、[@root_none](https://space.bilibili.com/34011782)、@今何求、[@微月如枫_](https://space.bilibili.com/392619974)、@一直改、@kasss、@DD 等前辈，从早期摸索到后期打磨，一路为我们指点迷津！
 
-资源转换仍需要外部密钥、固件字体、锁定的 FFmpeg 和 Vita SDK 编码工具。
-脚本支持断点续跑；清空全部转换缓存后的完整重建尚未单独验收。
-本次交付已完成主机侧资源验收和 VPK 构建检查，最新包的实机画面、性能与长期稳定性待验证。
+也感谢参与 PC 版《魔法使之夜》澄空汉化的全体工作人员。汉化并非必选，准备游戏资源时可以按自己的喜好选择官方中文或澄空译文。
 
-## 实机截图
+如果遇到问题，欢迎到 [GitHub Issues](https://github.com/ATSPwang618/mofa-vita/issues) 反馈。谢谢大家！(๑>؂<๑)
 
-| 标题 | 语音设置 |
-|---|---|
-| ![标题画面](doc/screenshots/01-title.jpg) | ![语音设置](doc/screenshots/02-voices.jpg) |
-| ![书库界面](doc/screenshots/03-archive.jpg) | ![剧情画面](doc/screenshots/04-story.jpg) |
+### 项目链接
 
-截图来自历史实机运行，不作为最新交付包的验收记录。
+- **项目官网**：[魔法使之夜 · PS Vita 移植](https://atspwang618.github.io/myvita.github.io/mofa-vita/)
+- **开源仓库**：[ATSPwang618/mofa-vita](https://github.com/ATSPwang618/mofa-vita)
+- **视频演示**：[项目宣传片](https://www.bilibili.com/video/BV1kmWj6mEDb) · [PS Vita 实机演示](https://b23.tv/GqYsNx6)
+- **PSVitaAlive 商店**：[魔法使之夜 · 商店页面](https://vegettosan.github.io/PSVitaAlive/app.html?title_id=KNIF00540)（已上架）
+- **数据包**：可按[下方说明](#制作资源与构建引擎)自行整合，也可关注作者的 Telegram 群、互联网档案馆（Internet Archive）或 PSVitaAlive 自制商店的相关消息。
+
+> 本项目为非官方民间移植，游戏资源需自行准备。原作、美术与音乐的版权归各自权利人所有。
+
+## 项目截图
+
+| 标题画面 | 剧情画面 |
+| --- | --- |
+| ![标题画面](doc/screenshots/01-title.jpg) | ![剧情画面](doc/screenshots/04-story.jpg) |
+
+| 书库界面 | 语音设置 |
+| --- | --- |
+| ![书库界面](doc/screenshots/03-archive.jpg) | ![语音设置](doc/screenshots/02-voices.jpg) |
+
+<sub>PS Vita 实机截图，拍摄于早期版本。</sub>
+
+## 安装与升级
+
+> **必备插件**：安装前请确认 PS Vita 上已有 `ur0:data/libshacccg.suprx`。本项目的 VPK 不包含该插件。
+
+游戏直接读取 **3 个 PAK 文件**（共约 4.69 GiB），无需解压。
+
+1. 用 VitaShell 安装 `mofa-vita.vpk`。
+2. 将三个 PAK 文件复制到下方目录：
+
+```text
+ux0:data/WitchontheHolyNight/assets/
+├── data00.pak
+├── data01.pak
+└── data02.pak
+```
+
+升级前请关闭游戏并备份存档。更新资源时只替换这三个文件，保留上级目录中的存档和设置。
+
+游戏中按 **L + □** 打开阅读与背触设置，剧情字号可调至 50%–150%。详见[安装与设置](doc/08-素材与安装.md)。
+
+## 制作资源与构建引擎
+
+- [制作游戏资源](doc/10-Switch原版资源提取.md)：指南以合并游戏本体、更新和澄空 MOD 为例。
+- [生成并校验三个 PAK](vita_asset_pipeline/README.md)：在完整构建命令后加上 `--pak-after-build <目标目录>`，构建完成后自动打包并校验。
+- [构建配套 VPK](doc/03-构建与工具链.md)：使用 VitaSDK 和项目指定的 Rust 工具链，确保程序与资源清单匹配。
+
+三包已通过电脑端完整性校验、启动检查和归档及音频对照测试。实机视频播放、画面、性能与长期稳定性仍待验证。遇到问题请参阅[诊断与性能日志](doc/06-性能采集与分析.md)。
 
 ## 仓库与许可
+
+Rust 引擎读取 Switch 游戏数据，桌面 WGPU 后端保留用于开发。转换所需的密钥和系统字体请自行准备。
 
 | 路径 | 用途 |
 |---|---|
@@ -53,6 +86,3 @@
 引擎沿用 [MPL 2.0](knife/LICENSE)，来源见 [UPSTREAM.txt](knife/UPSTREAM.txt)。
 第三方依赖保留各自许可。历史资源配方包含游戏派生编码差分，范围见
 [配方与许可说明](vita_asset_pipeline/production/tools/source_replay/README.md)。
-
-特别感谢 [SpriteLisen](https://github.com/SpriteLisen) 和 [DeQxJ00](https://github.com/DeQxJ00) 两位作者提供的技术支持，为本项目的实现提供了重要帮助。
-同时感谢 @今何求 的技术支持。

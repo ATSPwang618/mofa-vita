@@ -79,8 +79,9 @@ struct KvMovie {
     SceUID io_mutex, allocation_mutex;
     FILE *file;
     const uint8_t *encoded;
-    uint32_t length, allocated_bytes;
+    uint32_t length, allocated_bytes, file_base;
     char path[KV_MOVIE_MAX_PATH];
+    char backing[KV_MOVIE_MAX_PATH];
     KvMovieAllocation allocations[KV_MOVIE_ALLOCATIONS];
     atomic_int callback_error;
     atomic_int last_event;
@@ -133,7 +134,7 @@ static int io_open(void *object, const char *filename) {
     int code = lock(movie, movie->io_mutex);
     if (code) return code;
     if (!movie->encoded && !movie->file) {
-        movie->file = fopen(movie->path, "rb");
+        movie->file = fopen(movie->backing, "rb");
         if (!movie->file) code = remember(movie, KV_MOVIE_IO);
         else if (setvbuf(movie->file, NULL, _IONBF, 0)) code = remember(movie, KV_MOVIE_IO);
     }
@@ -153,7 +154,8 @@ static int io_read(void *object, uint8_t *buffer, uint64_t position, uint32_t le
     int code = lock(movie, movie->io_mutex);
     if (code) return code;
     if (movie->encoded) memcpy(buffer, movie->encoded + (uint32_t)position, wanted);
-    else if (!movie->file || position > LONG_MAX || fseek(movie->file, (long)position, SEEK_SET)
+    else if (!movie->file || position + movie->file_base > LONG_MAX
+             || fseek(movie->file, (long)(position + movie->file_base), SEEK_SET)
              || fread(buffer, 1, wanted, movie->file) != wanted) code = remember(movie, KV_MOVIE_IO);
     int released = unlock(movie, movie->io_mutex);
     return code ? code : released ? released : (int)wanted;
@@ -367,6 +369,9 @@ int kv_movie_open_memory(const uint8_t *bytes, uint32_t length, KvMovie **out) {
     return finish_open(code, out);
 }
 int kv_movie_open_file(const char *path, KvMovie **out) {
+    return kv_movie_open_range(path, 0, 0, out);
+}
+int kv_movie_open_range(const char *path, uint32_t base, uint32_t size, KvMovie **out) {
     if (!out) return KV_MOVIE_ARGUMENT;
     *out = NULL;
     if (!path || !*path) return KV_MOVIE_ARGUMENT;
@@ -379,17 +384,25 @@ int kv_movie_open_file(const char *path, KvMovie **out) {
     uint8_t header[16];
     int code = 0;
     if (setvbuf(file, NULL, _IONBF, 0) || fseek(file, 0, SEEK_END) || (length = ftell(file)) < 0
-        || fseek(file, 0, SEEK_SET)) code = KV_MOVIE_IO;
-    else if ((uint64_t)length > KV_MOVIE_MAX_ENCODED_BYTES) code = KV_MOVIE_BUDGET;
-    else if (length < 16) code = KV_MOVIE_FORMAT;
-    else if (fread(header, 1, 16, file) != 16) code = KV_MOVIE_IO;
-    else code = format_header(header, (uint32_t)length);
+        || (base && !size) || (uint64_t)base + size > (uint64_t)length
+        || fseek(file, (long)base, SEEK_SET)) code = KV_MOVIE_IO;
+    else {
+        if (size) length = (long)size;
+        if ((uint64_t)length > KV_MOVIE_MAX_ENCODED_BYTES) code = KV_MOVIE_BUDGET;
+        else if (length < 16) code = KV_MOVIE_FORMAT;
+        else if (fread(header, 1, 16, file) != 16) code = KV_MOVIE_IO;
+        else code = format_header(header, (uint32_t)length);
+    }
     if (code) { fclose(file); return code; }
     code = create(out);
     if (code) { fclose(file); return finish_open(code, out); }
     KvMovie *movie = *out;
     movie->file = file; movie->length = (uint32_t)length;
-    memcpy(movie->path, path, path_length + 1);
+    movie->file_base = base;
+    memcpy(movie->backing, path, path_length + 1);
+    /* AvPlayer gets an MP4 name even though io_open reopens a .pak. */
+    if (size) strcpy(movie->path, "knife-packed.mp4");
+    else memcpy(movie->path, path, path_length + 1);
     code = open_native(movie);
     return finish_open(code, out);
 }

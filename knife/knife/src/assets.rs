@@ -455,9 +455,9 @@ pub struct Assets {
 /// The build a romfs belongs to: the overseas data names its archives `w_allpac` / `w_allui` / ... (sub_AE050),
 /// Witch on the Holy Night's `jallpac` / `jallpachd` (WoH sub_89A80).
 pub fn detect_build(romfs: &Path) -> Build {
-    if romfs.join("w_allpac.nam").exists() {
+    if knife_assets::exists(romfs.join("w_allpac.nam")) {
         Build::Overseas
-    } else if romfs.join("jallpac.nam").exists() {
+    } else if knife_assets::exists(romfs.join("jallpac.nam")) {
         Build::Witch
     } else {
         Build::Japanese
@@ -559,13 +559,13 @@ impl Assets {
             .enumerate()
             .map(|(i, im)| (im.name.to_ascii_uppercase(), i))
             .collect();
-        let scenes = SceneArchive::parse(&std::fs::read(romfs.join("allscr.mrg")).context("reading allscr.mrg")?)?;
-        let script_text = std::fs::read(romfs.join("script_text.mrg")).context("reading script_text.mrg")?;
+        let scenes = SceneArchive::parse(&knife_assets::read(romfs.join("allscr.mrg")).context("reading allscr.mrg")?)?;
+        let script_text = knife_assets::read(romfs.join("script_text.mrg")).context("reading script_text.mrg")?;
         let sar_name = if build == Build::Witch { "witch.bfsar" } else { "knife1.bfsar" };
         #[cfg(target_os = "vita")]
         let sar = SoundArchive::open_file(&romfs.join(sar_name)).with_context(|| format!("opening bounded {sar_name}"))?;
         #[cfg(not(target_os = "vita"))]
-        let sar = SoundArchive::parse(std::fs::read(romfs.join(sar_name)).with_context(|| format!("reading {sar_name}"))?)?;
+        let sar = SoundArchive::parse(knife_assets::read(romfs.join(sar_name)).with_context(|| format!("reading {sar_name}"))?)?;
         let allui = Arc::new(Archive::open(romfs, &w("allui"))?);
         let languages = Self::sysmes_file(&allui, build).map_or(1, |d| sysmes_u32(&d, 0).unwrap_or(1).max(1) as usize);
         let language_profile = crate::languages::Profile::load(romfs)?;
@@ -2361,8 +2361,7 @@ impl Assets {
     /// "2" the UI text, "3" the bubble text).
     pub fn font_path(&self, suffix: &str) -> Option<PathBuf> {
         let dir = self.romfs.join(format!("{}{suffix}", self.language_folder()));
-        let mut files: Vec<PathBuf> =
-            std::fs::read_dir(&dir).ok()?.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.is_file()).collect();
+        let mut files = knife_assets::files(&dir).ok()?;
         files.sort();
         files.into_iter().next()
     }
@@ -2374,13 +2373,13 @@ impl Assets {
     /// without font files.
     fn font_metrics(&self) -> (sfnt::SetMetrics, sfnt::SetMetrics) {
         use knife_core::format::{bffnt, bfttf};
-        let read = |p: PathBuf| std::fs::read(p).ok().map(|d| bfttf::decode(&d).unwrap_or(d));
+        let read = |p: PathBuf| knife_assets::read(p).ok().map(|d| bfttf::decode(&d).unwrap_or(d));
         let set = |suffixes: &[&str]| {
             let m: Vec<sfnt::Metrics> =
                 suffixes.iter().filter_map(|s| self.font_path(s)).filter_map(read).filter_map(|d| sfnt::metrics(&d)).collect();
             sfnt::set_metrics(&m, crate::text::BASE_SIZE)
         };
-        let ex = std::fs::read(self.romfs.join("exfont_nx01.bffnt"))
+        let ex = knife_assets::read(self.romfs.join("exfont_nx01.bffnt"))
             .ok()
             .and_then(|d| bffnt::Font::parse(&d).ok())
             .map(|f| sfnt::SetMetrics {
@@ -2429,7 +2428,7 @@ impl Assets {
 
     /// Decode one shared system font.
     pub fn shared_font(&self, path: &std::path::Path) -> Option<Vec<u8>> {
-        match std::fs::read(path) {
+        match knife_assets::read(path) {
             Ok(d) => Some(knife_core::format::bfttf::decode(&d).unwrap_or(d)),
             Err(e) => {
                 tracing::warn!("system font {}: {e}", path.display());
@@ -2443,7 +2442,7 @@ impl Assets {
         let mut out = Vec::new();
         for name in self.shared_font_names() {
             let path = self.romfs.join(name);
-            match std::fs::read(&path) {
+            match knife_assets::read(&path) {
                 Ok(d) => out.push(knife_core::format::bfttf::decode(&d).unwrap_or(d)),
                 Err(e) => tracing::warn!("system font {}: {e}", path.display()),
             }
@@ -2541,7 +2540,7 @@ impl Assets {
                 .with_context(|| format!("reading {rel}"))?;
             return codec::decode_stream(&data);
         }
-        let data = std::fs::read(path).with_context(|| format!("reading {rel}"))?;
+        let data = knife_assets::read(path).with_context(|| format!("reading {rel}"))?;
         codec::decode_stream(&data)
     }
 

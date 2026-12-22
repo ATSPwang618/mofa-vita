@@ -31,6 +31,7 @@ struct NativeVideoEx {
 struct NativeAudioRead { timestamp_ms: u64, frames: u32, reserved: u32 }
 
 unsafe extern "C" {
+    fn kv_movie_open_range(path: *const c_char, base: u32, size: u32, out: *mut *mut c_void) -> i32;
     fn kv_movie_open_file(path: *const c_char, out: *mut *mut c_void) -> i32;
     fn kv_movie_open_memory(bytes: *const u8, length: u32, out: *mut *mut c_void) -> i32;
     fn kv_movie_start(movie: *mut c_void) -> i32;
@@ -118,10 +119,17 @@ pub struct MoviePlayer {
 }
 impl MoviePlayer {
     pub fn open_file(path: &str) -> Result<Self, MovieError> {
-        let path = CString::new(path).map_err(|_| MovieError::Argument)?;
         let mut raw = std::ptr::null_mut();
-        // SAFETY: C copies the checked path and owns its FILE and callback state.
-        let code = unsafe { kv_movie_open_file(path.as_ptr(), &mut raw) };
+        // C owns its FILE and copies the name before returning. The range is
+        // relative to this MP4, not to the complete PAK or the previous movie.
+        let code = if let Some(e) = knife_assets::extent(path.as_ref()).map_err(|_| MovieError::Io)? {
+            let name = e.path.to_str().ok_or(MovieError::Argument)?;
+            let name = CString::new(name).map_err(|_| MovieError::Argument)?;
+            unsafe { kv_movie_open_range(name.as_ptr(), e.offset, e.size, &mut raw) }
+        } else {
+            let name = CString::new(path).map_err(|_| MovieError::Argument)?;
+            unsafe { kv_movie_open_file(name.as_ptr(), &mut raw) }
+        };
         Self::from_open(code, raw, None)
     }
     pub fn open_memory(encoded: Arc<[u8]>) -> Result<Self, MovieError> {

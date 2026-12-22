@@ -1,6 +1,6 @@
 //! Seekable raw Ogg banks. Index records are sorted by name and payloads are dense.
+use knife_assets::AssetFile;
 use std::{
-    fs::File,
     io::{self, BufReader, Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     sync::{Arc, Mutex, OnceLock},
@@ -17,7 +17,7 @@ pub(crate) const VOICE: &str = "voice.mrg";
 pub(crate) const BGM: &str = "bgm.mrg";
 
 struct BankFile {
-    file: BufReader<File>,
+    file: BufReader<AssetFile>,
     position: Option<u64>,
 }
 
@@ -41,8 +41,8 @@ fn extent(record: &[u8]) -> (u32, u32) {
 impl Bank {
     fn open(path: &Path) -> io::Result<Self> {
         let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid audio bank index");
-        let mut file = File::open(path)?;
-        let length = file.metadata()?.len();
+        let mut file = AssetFile::open(path)?;
+        let length = file.size();
         if !(HEADER as u64..=MAX_BYTES).contains(&length) {
             return Err(invalid());
         }
@@ -169,15 +169,15 @@ pub fn encoded_size(path: &Path) -> io::Result<u64> {
     if packed_path(path) {
         return entry(path).map(|range| u64::from(range.length)).ok_or_else(missing);
     }
-    Ok(std::fs::metadata(path)?.len())
+    Ok(AssetFile::open(path)?.size())
 }
 
 pub fn read_encoded(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
     if packed_path(path) {
         return entry(path).ok_or_else(missing)?.read_all(limit);
     }
-    let file = File::open(path)?;
-    if file.metadata()?.len() > limit as u64 {
+    let file = AssetFile::open(path)?;
+    if file.size() > limit as u64 {
         return Err(over_limit());
     }
     let mut bytes = Vec::new();

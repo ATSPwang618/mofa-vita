@@ -8,12 +8,12 @@
 use std::{
     borrow::Cow,
     collections::HashMap,
-    fs::File,
     io::{Cursor, Read, Seek, SeekFrom},
     path::Path,
     sync::Mutex,
 };
 
+use knife_assets::AssetFile;
 use knife_perf::{Metric, Scope};
 
 use anyhow::{Context, Result, ensure};
@@ -59,12 +59,12 @@ impl Default for ArchiveLimits {
 enum Storage {
     #[cfg(not(target_os = "vita"))]
     Mapped(Mmap),
-    File(Mutex<File>),
-    Volumes(Vec<Mutex<File>>),
+    File(Mutex<AssetFile>),
+    Volumes(Vec<Mutex<AssetFile>>),
 }
 
 impl Storage {
-    fn read_at(file: &Mutex<File>, start: u64, dst: &mut [u8]) -> Result<()> {
+    fn read_at(file: &Mutex<AssetFile>, start: u64, dst: &mut [u8]) -> Result<()> {
         let lock_wait = Scope::new(Metric::ArchiveLock);
         let mut file = file.lock().map_err(|_| anyhow::anyhow!("archive file lock poisoned"))?;
         lock_wait.finish(0, 0);
@@ -175,23 +175,20 @@ impl Archive {
     }
 
     fn open_with(dir: &Path, base: &str, limits: ArchiveLimits, _mapped: bool) -> Result<Self> {
-        let hed = std::fs::read(dir.join(format!("{base}.hed")))
+        let hed = knife_assets::read(dir.join(format!("{base}.hed")))
             .with_context(|| format!("reading {base}.hed"))?;
-        let nam = std::fs::read(dir.join(format!("{base}.nam"))).ok();
-        let file = File::open(dir.join(format!("{base}.mrg")))
+        let nam = knife_assets::read(dir.join(format!("{base}.nam"))).ok();
+        let file = AssetFile::open(dir.join(format!("{base}.mrg")))
             .with_context(|| format!("opening {base}.mrg"))?;
-        let mut mrg_len = file
-            .metadata()
-            .with_context(|| format!("stat {base}.mrg"))?
-            .len();
-        let next_volume = |index| File::open(dir.join(format!("{base}.mrg.{index:03}")));
+        let mut mrg_len = file.size();
+        let next_volume = |index| AssetFile::open(dir.join(format!("{base}.mrg.{index:03}")));
         let mrg = match next_volume(1) {
             Ok(second) => {
                 ensure!(mrg_len == VOLUME_BYTES, "nonfinal archive volume must fill its seek span");
                 let mut volumes = vec![Mutex::new(file)];
                 let mut current = second;
                 loop {
-                    let len = current.metadata()?.len();
+                    let len = current.size();
                     ensure!(len > 0 && len <= VOLUME_BYTES, "invalid archive volume length");
                     mrg_len = mrg_len.checked_add(len).context("archive volume length overflow")?;
                     volumes.push(Mutex::new(current));
@@ -209,9 +206,9 @@ impl Archive {
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 #[cfg(not(target_os = "vita"))]
-                if _mapped {
+                if _mapped && let Some(loose) = file.loose_file() {
                     // SAFETY: the game files are read-only inputs, never modified while mapped.
-                    Storage::Mapped(unsafe { Mmap::map(&file)? })
+                    Storage::Mapped(unsafe { Mmap::map(loose)? })
                 } else { Storage::File(Mutex::new(file)) }
                 #[cfg(target_os = "vita")]
                 Storage::File(Mutex::new(file))

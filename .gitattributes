@@ -5,6 +5,8 @@
 knife/vita/shaders/*.cg -text
 knife/vita/shaders/generated/** -text
 knife/knife/data/vita_* -text
+# The external asset binding records this generated profile byte-for-byte.
+knife/knife-platform-vita/src/asset_profile_540p.rs text eol=lf
 # Preserve the verified upstream archives, headers, modules and notices exactly.
 knife/vita/vendor/** -text -whitespace
 # Historical archives retain their original CRLF where present.

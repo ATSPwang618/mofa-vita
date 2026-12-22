@@ -5,6 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
+knife-assets = { path = "../knife-assets" }
 knife-perf = { path = "../knife-perf" }
 knife-render-api = { path = "../knife-render-api" }
 crc32fast = "1.5.2"

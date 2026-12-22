@@ -5,7 +5,8 @@
 //! -> FWSD wave id table -> (wave archive id, wave index) -> wave archive info ->
 //! file id (FWAR) -> FWAV -> DSP-ADPCM/PCM16 channels.
 
-use std::{collections::HashMap, fs::File, io::{Read, Seek, SeekFrom}, path::Path, sync::Mutex};
+use knife_assets::AssetFile;
+use std::{collections::HashMap, io::{Read, Seek, SeekFrom}, path::Path, sync::Mutex};
 
 use anyhow::{Context, Result, bail};
 
@@ -63,7 +64,7 @@ pub struct StreamSound {
 
 pub struct SoundArchive {
     data: Vec<u8>,
-    backing: Option<Mutex<File>>,
+    backing: Option<Mutex<AssetFile>>,
     archive_len: usize,
     file_end: usize,
     names: HashMap<String, u32>,
@@ -79,8 +80,8 @@ impl SoundArchive {
     /// The 16 MiB metadata cap is much smaller than the 219 MiB Witch payload.
     pub fn open_file(path: &Path) -> Result<Self> {
         const MAX_META: usize = 16 * 1024 * 1024;
-        let mut file = File::open(path).with_context(|| format!("opening {}", path.display()))?;
-        let total = usize::try_from(file.metadata()?.len()).context("BFSAR exceeds address space")?;
+        let mut file = AssetFile::open(path).with_context(|| format!("opening {}", path.display()))?;
+        let total = usize::try_from(file.size()).context("BFSAR exceeds address space")?;
         anyhow::ensure!(total >= 0x40, "BFSAR header truncated");
         let mut header = [0u8; 0x100];
         let header_len = total.min(header.len());
@@ -106,7 +107,7 @@ impl SoundArchive {
         Self::parse_with_file(data, None)
     }
 
-    fn parse_with_file(data: Vec<u8>, backing: Option<File>) -> Result<Self> {
+    fn parse_with_file(data: Vec<u8>, backing: Option<AssetFile>) -> Result<Self> {
         let secs = sections(&data, b"FSAR")?;
         let (strg, _) = *secs.get(&0x2000).context("no STRG")?;
         let (info, _) = *secs.get(&0x2001).context("no INFO")?;
@@ -159,7 +160,7 @@ impl SoundArchive {
         let sounds = ref_table(&data, refs(0x2100)?)?;
         let warcs = ref_table(&data, refs(0x2103)?)?;
         let files = ref_table(&data, refs(0x2106)?)?;
-        let archive_len = if let Some(file) = &backing { usize::try_from(file.metadata()?.len()).context("BFSAR exceeds address space")? } else { data.len() };
+        let archive_len = if let Some(file) = &backing { usize::try_from(file.size()).context("BFSAR exceeds address space")? } else { data.len() };
         anyhow::ensure!(file_end <= archive_len, "FILE section exceeds archive");
         Ok(Self {
             data,

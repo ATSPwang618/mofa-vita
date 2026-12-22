@@ -2219,7 +2219,7 @@ impl Ui {
         })?;
         let data = {
             let _read = knife_perf::Scope::new(knife_perf::Metric::FontRead);
-            std::fs::read(&path).map_err(|e| tracing::warn!("{}: {e}", path.display())).ok()?
+            knife_assets::read(&path).map_err(|e| tracing::warn!("{}: {e}", path.display())).ok()?
         };
         FontAtlas::new(r, data).map_err(|e| tracing::warn!("{}: {e:#}", path.display())).ok()
     }

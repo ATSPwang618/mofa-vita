@@ -16,6 +16,7 @@ fn main() {
     println!("cargo:rerun-if-changed={profile_path}");
     let profile = std::fs::read_to_string(profile_path).expect("asset profile");
     let manifest = profile.lines().find_map(|line| line.strip_prefix("// External manifest SHA-256: ")).unwrap_or("unknown");
+    println!("cargo:rustc-env=KNIFE_ASSET_SHA256={manifest}");
     std::fs::write(PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("perf_names.rs"),
         format!("pub const NATIVE_NAMES: &[&str] = &{:?};\npub const ASSET_MANIFEST: &str = {:?};\n", names, manifest)).unwrap();
     println!("cargo:rerun-if-env-changed=VITASDK");

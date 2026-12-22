@@ -1,5 +1,6 @@
 //! Bounded startup checks against the asset profile embedded in the engine.
-use std::{fs::File, io::{Read, Seek, SeekFrom}, path::Path};
+use knife_assets::AssetFile;
+use std::{io::{Read, Seek, SeekFrom}, path::Path};
 use crate::audio_banks::AudioBanks;
 
 pub const BUFFER_BYTES: usize = 8192;
@@ -69,6 +70,12 @@ pub fn check_assets(root: &Path) -> Result<CheckReport, AssetError> {
 }
 
 pub fn check_assets_with_audio(root: &Path) -> Result<(CheckReport, Option<AudioBanks>), AssetError> {
+    let packed = knife_assets::mount(root).map_err(|_| AssetError {
+        path: "data00.pak / data01.pak / data02.pak", failure: Failure::Content,
+    })?;
+    if packed && knife_assets::manifest_sha256().as_deref() != Some(env!("KNIFE_ASSET_SHA256")) {
+        return Err(AssetError { path: "vita-540p-assets.json", failure: Failure::Content });
+    }
     let banks = AudioBanks::open(root).map_err(|(path, error)| AssetError {
         path,
         failure: match error.kind() {
@@ -121,12 +128,10 @@ fn check_with_audio(root: &Path, specs: &[FileSpec], banks: Option<&AudioBanks>)
             report.read_bytes += spec.bytes;
             continue;
         }
-        let mut file = File::open(path).map_err(|e| error(
+        let mut file = AssetFile::open(path).map_err(|e| error(
             if e.kind() == std::io::ErrorKind::NotFound { Failure::Missing } else { Failure::Read }
         ))?;
-        let metadata = file.metadata().map_err(|_| error(Failure::Read))?;
-        if !metadata.is_file() { return Err(error(Failure::Read)); }
-        if metadata.len() != spec.bytes { return Err(error(Failure::Size)); }
+        if file.size() != spec.bytes { return Err(error(Failure::Size)); }
         let valid = match spec.content {
             ContentCheck::Full(crc) => {
                 let actual = read_crc(&mut file, spec.bytes, &mut buffer).map_err(|_| error(Failure::Read))?;

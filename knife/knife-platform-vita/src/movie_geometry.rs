@@ -8,7 +8,7 @@
 //! within the decoder's current 960x544 limit. Unsupported modes fail explicitly.
 
 use std::fmt;
-use std::fs::File;
+use knife_assets::AssetFile;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
 const MAX_BOXES: usize = 4096;
@@ -74,7 +74,7 @@ impl std::error::Error for GeometryError {
 }
 
 pub fn read_file(path: &str) -> Result<VideoGeometry, GeometryError> {
-    let mut file = File::open(path).map_err(GeometryError::Io)?;
+    let mut file = AssetFile::open(path).map_err(GeometryError::Io)?;
     read_from(&mut file)
 }
 

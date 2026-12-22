@@ -1,44 +1,79 @@
 # mofa-vita · Witch on the Holy Night
 
-**Native PS Vita GXM engine · 960×540 scenes and compositing**
+[简体中文](README.md) · **English** · [日本語](README.ja.md) · [Project website](https://atspwang618.github.io/myvita.github.io/mofa-vita/) · [Documentation](doc/README.md)
 
-[中文](README.md) · [Project website](https://atspwang618.github.io/myvita.github.io/mofa-vita/) · [Hardware demonstration](https://www.bilibili.com/video/BV1vUxn6nE59) · [Documentation](doc/README.md)
+An unofficial PS Vita port of *Witch on the Holy Night*, based on [AuroraWright/knife](https://github.com/AuroraWright/knife) 0.9.4. Native GXM rendering centers a 960×540 image on the Vita’s 960×544 display.
 
-Based on [AuroraWright/knife](https://github.com/AuroraWright/knife) 0.9.4.
-The Rust engine reads Switch game data and renders through native GXM, centered on the Vita's
-960×544 display. The desktop WGPU backend remains available for development.
-Supply your own game data, translation, keys and system fonts.
+## Release and acknowledgments
 
-## Installation
+**The unofficial PS Vita port of *Witch on the Holy Night* is out!**
 
-1. Install the matching `dist/mofa-vita.vpk` with VitaShell.
-2. Close the game and copy the contents of `dist/ux0/` into the device's `ux0:`.
-   Assets belong at `ux0:data/WitchontheHolyNight/assets/`.
-3. Replace the complete `assets` directory while keeping saves and settings in its parent.
-   Use the executable and assets from the same delivery.
+- **Project lead:** 阡陌
+- **Development:** [@SpriteLisen](https://github.com/SpriteLisen) · [@DeQxJ00](https://github.com/DeQxJ00)
 
-The current pack preserves the **70% variant scaling and PVRTC2 4bpp / DXT mixed format**.
-Audio uses `voice.mrg` and `bgm.mrg`; no loose `stream/` directory is needed.
-The actual manifest and compiled indexes are bound and checked before subsequent builds.
+From June 2023 to November 2026, we spent more than three years working toward one goal: bringing the story of *Witch on the Holy Night* to PS Vita.
 
-L+Square opens reading/rear-touch settings. The story font supports 50–150%.
-See [installation and settings](doc/08-素材与安装.md) for the complete input policy.
+[Our trailer](https://www.bilibili.com/video/BV1kmWj6mEDb) captures a little of that journey. It shows the game running at 960×540 with native GXM rendering and the Chengkong Chinese translation. We hope that hearing the music again and seeing those winter streets in the palm of your hand brings back a little of what made the story so special. ५꒰۶⁎⁼̴̀ω⁼̴́⁎꒱۶
 
-## Building
+Thank you to everyone who worked on the port, lent a hand or cheered us on. Special thanks to [@Sprite-Lisen](https://space.bilibili.com/7367622), [@初代NPC](https://space.bilibili.com/21196046), [@LXG好费劲](https://space.bilibili.com/2114977209), [@root_none](https://space.bilibili.com/34011782), @今何求, [@微月如枫_](https://space.bilibili.com/392619974), @一直改, @kasss and @DD for guiding us from our first experiments to the finishing touches.
 
-- [Asset guide](doc/10-switch-asset-extraction.en.md): `prepare-mofa-vita.py` merges BASE and update,
-  then overlays matching Chengkong MOD files.
-- [VPK build guide](doc/03-构建与工具链.md): VitaSDK, the pinned Rust toolchain and synchronized metadata.
-- [Diagnostics](doc/06-性能采集与分析.md): running build identity, effective settings and device logs.
+We're also grateful to everyone who worked on the Chengkong fan translation of the original PC game. When preparing Chinese-language assets, you can choose either the official translation or the Chengkong translation.
 
-Conversion also requires external keys, firmware fonts, the locked FFmpeg build and Vita SDK encoders.
-Stage checkpoints support resuming. A complete rebuild after deleting every conversion cache has not
-been independently accepted. The delivery passed host asset and VPK checks; fresh Vita gameplay,
-image-quality, performance and long-session validation remain pending.
+If you run into a problem, please let us know on [GitHub Issues](https://github.com/ATSPwang618/mofa-vita/issues). Thank you! (๑>؂<๑)
 
-Historical hardware screenshots are shown in the [Chinese README](README.md#实机截图).
+### Project links
+
+- **Website:** [Witch on the Holy Night for PS Vita](https://atspwang618.github.io/myvita.github.io/mofa-vita/)
+- **Source code:** [ATSPwang618/mofa-vita](https://github.com/ATSPwang618/mofa-vita)
+- **Videos:** [Project trailer](https://www.bilibili.com/video/BV1kmWj6mEDb) · [PS Vita gameplay](https://b23.tv/GqYsNx6)
+- **PSVitaAlive:** [View the store listing](https://vegettosan.github.io/PSVitaAlive/app.html?title_id=KNIF00540)
+- **Asset pack:** [Prepare your own](#preparing-assets-and-building-the-engine) or check the author's Telegram group, the Internet Archive or the PSVitaAlive homebrew store for updates.
+
+> This is an unofficial fan port. Please supply your own game assets. The original work, artwork and music belong to their respective rights holders.
+
+## Screenshots
+
+| Title screen | Story scene |
+| --- | --- |
+| ![Title screen](doc/screenshots/01-title.jpg) | ![Story scene](doc/screenshots/04-story.jpg) |
+
+| Archive | Voice settings |
+| --- | --- |
+| ![Archive](doc/screenshots/03-archive.jpg) | ![Voice settings](doc/screenshots/02-voices.jpg) |
+
+<sub>Captured on a PS Vita running an earlier build.</sub>
+
+## Installation and upgrades
+
+> **Required plugin:** Before installing, make sure `ur0:data/libshacccg.suprx` is already on your PS Vita. The VPK does not include this plugin.
+
+The game reads **three PAK files** directly (about 4.69 GiB total). No extraction is needed.
+
+1. Install `mofa-vita.vpk` with VitaShell.
+2. Copy all three PAK files to the directory shown below:
+
+```text
+ux0:data/WitchontheHolyNight/assets/
+├── data00.pak
+├── data01.pak
+└── data02.pak
+```
+
+Before upgrading, close the game and back up your saves. When updating assets, replace only the three PAK files. Keep saves and settings in the parent directory.
+
+Press **L + Square** for reading and rear-touch settings. Story text scales from 50% to 150%. See [installation and settings](doc/08-素材与安装.md) for details.
+
+## Preparing assets and building the engine
+
+- [Prepare game assets](doc/10-switch-asset-extraction.en.md): the guide uses the base game, update and Chengkong MOD as its example.
+- [Build and verify the three PAKs](vita_asset_pipeline/README.md): append `--pak-after-build <destination>` to the full build command to package and verify the assets automatically.
+- [Build the matching VPK](doc/03-构建与工具链.md): use VitaSDK and the project's pinned Rust toolchain with the matching asset manifest.
+
+The three PAKs passed host-side integrity and startup checks, plus archive and audio comparisons. Video playback, rendering, performance and long sessions still need testing on a Vita. See [diagnostics and device logs](doc/06-性能采集与分析.md) for troubleshooting.
 
 ## Layout and licensing
+
+The Rust engine reads Switch game data. The desktop WGPU backend remains available for development. Supply your own keys and system fonts for conversion.
 
 [knife/](knife/README.md) contains the engine,
 [vita_asset_pipeline/](vita_asset_pipeline/README.md) the current resource pipeline,
@@ -49,6 +84,3 @@ Engine license: [MPL 2.0](knife/LICENSE); provenance: [UPSTREAM.txt](knife/UPSTR
 Third-party dependencies retain their own notices. The locked recipe contains explicitly identified
 historical game-derived encoding deltas; see its
 [scope and licensing notes](vita_asset_pipeline/production/tools/source_replay/README.md).
-
-Special thanks to [SpriteLisen](https://github.com/SpriteLisen) and [DeQxJ00](https://github.com/DeQxJ00) for the technical support they provided, which made an important contribution to this project.
-Thanks also to @今何求 for technical support.

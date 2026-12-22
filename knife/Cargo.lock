@@ -1482,6 +1482,7 @@ dependencies = [
  "gstreamer-app",
  "gstreamer-video",
  "image",
+ "knife-assets",
  "knife-audio",
  "knife-core",
  "knife-perf",
@@ -1508,11 +1509,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "knife-assets"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+]
+
+[[package]]
 name = "knife-audio"
 version = "0.9.4"
 dependencies = [
  "anyhow",
  "kira",
+ "knife-assets",
  "knife-perf",
  "knife-platform-vita",
  "ogg",
@@ -1528,6 +1537,7 @@ dependencies = [
  "anyhow",
  "bcdec_rs",
  "flate2",
+ "knife-assets",
  "knife-perf",
  "memmap2",
  "tracing",
@@ -1542,6 +1552,7 @@ name = "knife-platform-vita"
 version = "0.1.0"
 dependencies = [
  "crc32fast",
+ "knife-assets",
  "knife-perf",
  "knife-render-api",
 ]

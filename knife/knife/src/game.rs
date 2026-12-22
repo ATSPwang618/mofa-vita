@@ -5755,7 +5755,7 @@ impl Game {
     /// (of `<folder>3`), each with the exfont runs (exfont_nx01.bffnt).
     pub fn load_fonts(assets: &Assets, r: &Renderer) -> anyhow::Result<(FontAtlas, Option<FontAtlas>)> {
         use anyhow::Context as _;
-        let exfont = std::fs::read(assets.romfs.join("exfont_nx01.bffnt"));
+        let exfont = knife_assets::read(assets.romfs.join("exfont_nx01.bffnt"));
         if let Err(e) = &exfont {
             tracing::warn!("exfont: {e}");
         }
@@ -5766,12 +5766,12 @@ impl Game {
             f
         };
         let path = assets.font_path("").with_context(|| format!("no font in {}", assets.language_folder()))?;
-        let data = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+        let data = knife_assets::read(&path).with_context(|| format!("reading {}", path.display()))?;
         let mut font = with_exfont(FontAtlas::new(r, data)?);
         // the rest of the font list (sub_CA500): `<folder>2`, `<folder>3`
         let mut fallbacks = 0;
         for suffix in ["2", "3"] {
-            if let Some(d) = assets.font_path(suffix).and_then(|p| std::fs::read(p).ok()) {
+            if let Some(d) = assets.font_path(suffix).and_then(|p| knife_assets::read(p).ok()) {
                 font.add_fallback(d).unwrap_or_else(|e| tracing::warn!("font {suffix}: {e:#}"));
                 fallbacks += 1;
             }
@@ -5789,7 +5789,7 @@ impl Game {
                 tracing::info!(fallbacks, "message font uses shared system fallbacks");
             }
         }
-        let bubble = match assets.font_path("3").map(|p| std::fs::read(&p).with_context(|| format!("reading {}", p.display()))) {
+        let bubble = match assets.font_path("3").map(|p| knife_assets::read(&p).with_context(|| format!("reading {}", p.display()))) {
             Some(Ok(d)) => FontAtlas::new(r, d).map(with_exfont).map_err(|e| tracing::warn!("bubble font: {e:#}")).ok(),
             Some(Err(e)) => {
                 tracing::warn!("bubble font: {e:#}");

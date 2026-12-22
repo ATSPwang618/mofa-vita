@@ -24,9 +24,24 @@ def main(default_project=None):
     parser.add_argument('--sync-project',action='store_true',help='synchronize metadata from an existing validated delivery')
     parser.add_argument('--bind-project',action='store_true',help=argparse.SUPPRESS)
     parser.add_argument('--gate',type=Path);parser.add_argument('--project-dir',type=Path,default=project)
+    volumes = parser.add_mutually_exclusive_group()
+    volumes.add_argument('--pack-pak', type=Path, metavar='DIR',
+                        help='validate existing output and publish three native PAKs to a new directory')
+    volumes.add_argument('--verify-pak', type=Path, metavar='DIR',
+                        help='verify all three PAKs against the validated output')
+    volumes.add_argument('--pak-after-build', type=Path, metavar='DIR',
+                        help='also publish three native PAKs after a full asset build')
     args=parser.parse_args()
+    if (args.pack_pak or args.verify_pak or args.pak_after_build) and (
+            args.check or args.sync_project or args.bind_project or args.setup or args.setup_cuda
+            or args.verify_samples or args.extract_only):
+        parser.error('Use one PAK action without check/setup/sync/extract/sample flags')
     if not 2<=args.jobs<=24:parser.error('--jobs must be 2..24')
     try:
+        destination = args.pack_pak or args.pak_after_build
+        if destination:
+            from .pak import check_destination
+            check_destination(args.output / 'assets', destination)
         ensure_python()
         if args.setup_cuda:
             from .cuda_backend import setup,describe
@@ -34,6 +49,17 @@ def main(default_project=None):
         from . import production_driver as current
         from .build_binding import synchronize
         work=args.work_dir.resolve();output=args.output.resolve();assets=output/'assets'
+        if args.pack_pak or args.verify_pak:
+            from . import pak
+            from .build_binding import check
+            check(args.project_dir.resolve(), assets)
+            inventory = current.validate(assets)['physical_inventory']
+            if args.pack_pak:
+                pak.pack(assets, args.pack_pak, inventory)
+            else:
+                pak.verify(args.verify_pak, inventory)
+            print(f'PAK verification passed: {len(inventory)} files')
+            return 0
         if args.check or args.sync_project:
             result=current.validate(assets)
             if args.sync_project or args.bind_project:synchronize(assets,args.project_dir.resolve())
@@ -69,6 +95,9 @@ def main(default_project=None):
         synchronize(assets,args.project_dir.resolve())
         from .delivery import write_receipt
         write_receipt(output,args.project_dir.resolve(),result,args.gate)
+        if args.pak_after_build:
+            from . import pak
+            pak.pack(assets, args.pak_after_build, result['physical_inventory'])
         print('Vita assets:',assets,flush=True);print(json.dumps(result,ensure_ascii=False,indent=2));return 0
     except (ImportError,OSError,RuntimeError,ValueError,AssertionError) as error:
         print('Conversion failed: '+str(error),file=sys.stderr);return 1

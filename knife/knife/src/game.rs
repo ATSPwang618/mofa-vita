@@ -765,6 +765,8 @@ pub struct Game {
     save_point: Option<Arc<crate::save::SaveData>>,
     #[cfg(target_os = "vita")]
     recovery_checkpoint: resource_checkpoint::Checkpoint<crate::save::SaveData>,
+    #[cfg(target_os = "vita")]
+    language_transition: bool,
     /// The stage backup block (off_AE08D0, record +6664): the stage as it was before the first stage command
     /// since the last refresh (F991 = 0), or at the last FADS, VPLY, MSAD, WTTM or `_Z` message / label that
     /// found F991 set. None until the first refresh (the current stage is written then).
@@ -1166,6 +1168,8 @@ impl Game {
             save_point: None,
             #[cfg(target_os = "vita")]
             recovery_checkpoint: Default::default(),
+            #[cfg(target_os = "vita")]
+            language_transition: false,
             stage_backup: None,
             scene_ring: Vec::new(),
             scene_msgs: 0,
@@ -4451,7 +4455,9 @@ impl Game {
         if self.skip_all {
             return;
         }
-        let name = ["opening_ja", "opening_en", "opening_zc", "opening_zt"][self.assets.language().min(3)];
+        let lang = self.assets.language();
+        let video_lang = if self.assets.japanese_addon(lang).is_some() { 1 } else { lang };
+        let name = ["opening_ja", "opening_en", "opening_zc", "opening_zt"][video_lang.min(3)];
         self.play_movie(r, name);
         if self.movie.is_some() {
             self.set_var("F36", 1);
@@ -5765,8 +5771,7 @@ impl Game {
             }
             f
         };
-        let path = assets.font_path("").with_context(|| format!("no font in {}", assets.language_folder()))?;
-        let data = knife_assets::read(&path).with_context(|| format!("reading {}", path.display()))?;
+        let data = assets.story_font_data()?;
         let mut font = with_exfont(FontAtlas::new(r, data)?);
         // the rest of the font list (sub_CA500): `<folder>2`, `<folder>3`
         let mut fallbacks = 0;
@@ -5829,6 +5834,12 @@ impl Game {
         }
         self.disp = self.assets.ui_textures(r, &self.assets.ui_atlas("DISP_PARTS")).unwrap_or_default().into_iter().map(|(_, t)| t).collect();
         self.sysmes = None;
+        #[cfg(target_os = "vita")]
+        {
+            self.text_cache.invalidate();
+            self.ui_pass_cache.clear();
+            self.language_transition = true;
+        }
         self.relayout_page();
         self.relayout_choice();
         true
@@ -7505,7 +7516,7 @@ impl Game {
             #[cfg(target_os = "vita")]
             {
                 let canvas = RenderTarget { tex: self.canvas.tex.clone() };
-                let paced = self.skip || self.skip_mode || self.seek_node;
+                let paced = self.skip || self.skip_mode || self.seek_node || self.language_transition;
                 r.try_present_with_recovery(enc, &canvas, paced, |reserve, reason| {
                     if reason == knife_render::FrameAdmissionReason::AllocationRetry {
                         let released = self.vita_trim_pressure_caches();
@@ -7533,6 +7544,9 @@ impl Game {
         #[cfg(target_os = "vita")]
         match result {
             Ok(()) => {
+                if !self.paused && !self.system_menu_shown {
+                    self.language_transition = false;
+                }
                 if let Some((pc, us)) = self.charge_trace.presented_phase() {
                     self.resource_event_at("charge_first_present", &format!("entry_to_present_us={us}"),
                         self.scene_index, pc);

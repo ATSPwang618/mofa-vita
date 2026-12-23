@@ -1085,6 +1085,10 @@ impl Ui {
                 self.wt.tex.clear();
                 self.wt_load(game, r);
             }
+            #[cfg(target_os = "vita")]
+            if let Err(error) = r.vita_finish_ui_reload() {
+                tracing::warn!("retiring old language resources: {error:#}");
+            }
             self.w.conf.lang = i32::from(word);
         }
     }
@@ -1126,7 +1130,7 @@ impl Ui {
             }
             // jp_9FB80: list 77's draws again at the offset, each at its alpha x the page's
             let dx = x * W / 640.0;
-            for mut q in self.wc_page(game, page) {
+            for mut q in self.wc_page(game, r, page) {
                 for v in &mut q.pos {
                     v[0] += dx;
                 }
@@ -1149,7 +1153,7 @@ impl Ui {
     }
 
     /// sub_BD90's page: its draws go into draw list 77 (jp_B04B0), which jp_B06C0 / jp_9FAD0 replay.
-    fn wc_page(&mut self, game: &Game, page: usize) -> Vec<Quad> {
+    fn wc_page(&mut self, game: &mut Game, r: &Renderer, page: usize) -> Vec<Quad> {
         let mut s = Vec::new();
         let mut pen = super::Pen::default();
         pen.scale(SX, SY);
@@ -1217,7 +1221,13 @@ impl Ui {
                 // the language's plate (the system's when the word is unset or past the languages)
                 let language = game.assets.resolve_language(get_i16(self.file.config(), wcfg::LANGUAGE));
                 let l = game.assets.language_slot(language);
-                if let Some(t) = tex(511) {
+                if game.assets.japanese_addon(language).is_some() && !game.assets.has_japanese_ui(language) {
+                    let [kx, ky] = pen.k();
+                    let x = (308.0 + 552.0 * SX / 2.0 - 24.0) * kx;
+                    let y = (219.02 + 23.0) * ky;
+                    game.font_mut().draw_str_slot(r, &mut s, "日本語", [16.0 * kx, 17.0 * ky],
+                        0.0, [x, y], [1.0; 4]);
+                } else if let Some(t) = tex(511) {
                     let y0 = 88.0 * l as f32;
                     pen.spr(&mut s, &t, 16, Some([0.0, y0, 552.0, y0 + 88.0]), 308.0, 219.02);
                 }

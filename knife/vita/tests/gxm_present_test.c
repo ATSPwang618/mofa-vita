@@ -79,7 +79,13 @@ int sceGxmEndScene(SceGxmContext *context, const SceGxmNotification *vertex,
     const SceGxmNotification *fragment) {
     event('E');
     EXPECT(context == expected_owner->context);
-    EXPECT(vertex == NULL && fragment == NULL);
+    EXPECT(vertex == NULL);
+    if (expected_owner->completion) {
+        EXPECT(fragment && fragment->address == expected_owner->completion + expected_owner->batch_index
+            && fragment->value == expected_owner->sequence + 1);
+    } else {
+        EXPECT(fragment == NULL);
+    }
     return fault_status(FAULT_END_SCENE);
 }
 int sceGxmPadHeartbeat(const SceGxmColorSurface *surface, SceGxmSyncObject *sync) {
@@ -198,15 +204,21 @@ static void successful_submission(uint32_t frames) {
     EXPECT(g.stats.frames == frames + 1 && trace_length == before_retry);
     report_case(before);
 }
-static void fast_forward_submission(void) {
+static void fast_forward_submission(int async) {
     KvGxm g;
     reset(FAULT_NONE, &g, 17);
-    snprintf(case_name, sizeof(case_name), "fast-forward.finish-before-enqueue");
+    if (async) {
+        kv_render_set_options(KV_OPT_BATCH_ARENA | KV_OPT_ASYNC_SUBMIT);
+        g.completion = host_completion;
+    }
+    snprintf(case_name, sizeof(case_name), "fast-forward.%s", async ? "async" : "legacy");
     const unsigned before = failures;
     EXPECT(present_frame(&g, 1) == 0);
-    EXPECT(strcmp(trace, "EFHQDSW") == 0);
+    EXPECT(strcmp(trace, async ? "EHQDSW" : "EHQFDSW") == 0);
     EXPECT(g.front == 1 && g.back == 2 && g.stats.frames == 18);
     EXPECT(queue_pending == 0);
+    EXPECT(g.sequence == (unsigned)async);
+    kv_render_set_options(0);
     report_case(before);
 }
 int main(void) {
@@ -218,7 +230,8 @@ int main(void) {
             failed_submission(point, starting_frames[i]);
         successful_submission(starting_frames[i]);
     }
-    fast_forward_submission();
+    fast_forward_submission(0);
+    fast_forward_submission(1);
     printf("RESULT %s: %u cases, %u checks, %u failures; host submission state only\n",
         failures ? "FAIL" : "PASS", cases, checks, failures);
     return failures ? 1 : 0;

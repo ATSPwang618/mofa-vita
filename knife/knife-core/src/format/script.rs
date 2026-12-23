@@ -10,11 +10,15 @@ pub struct ScriptText {
 }
 
 impl ScriptText {
-    /// `slot` selects the language pair: 0 = Japanese (the only filled slot).
+    /// `slot` selects a physical language pair in the archive.
     pub fn parse(data: &[u8], slot: usize) -> Result<Self> {
         let mzp = Mzp::new(data)?;
         let offsets = mzp.get(slot * 2).context("missing offset table")?;
         let text = mzp.get(slot * 2 + 1).context("missing text block")?;
+        Ok(Self::from_blocks(offsets, text))
+    }
+
+    pub fn from_blocks(offsets: &[u8], text: &[u8]) -> Self {
         let offs: Vec<usize> = offsets
             .as_chunks::<4>()
             .0
@@ -28,7 +32,7 @@ impl ScriptText {
             let s = String::from_utf8_lossy(raw);
             lines.push(s.trim_end_matches(['\r', '\n']).to_string());
         }
-        Ok(Self { lines })
+        Self { lines }
     }
 
     pub fn get(&self, index: usize) -> Option<&str> {

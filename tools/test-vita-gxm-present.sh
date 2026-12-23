@@ -91,14 +91,14 @@ PY
     set -e
     cat "$build/red.log"
     if [[ $red_status -ne 1 ]] || ! grep -q 'g.closing == 1' "$build/red.log" || \
-        ! grep -q '^RESULT FAIL: 19 cases,' "$build/red.log"; then
+        ! grep -q '^RESULT FAIL: 20 cases,' "$build/red.log"; then
         printf 'ERROR: pre-fix fixture did not fail on the expected closing transition (exit %s)\n' "$red_status"
         exit 1
     fi
     printf '%s\n' 'RED VERIFIED: pre-fix fixture fails the submission poison assertions.'
     ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
         "$build/present-green" 2>&1 | tee "$build/green.log"
-    grep -q '^RESULT PASS: 19 cases,' "$build/green.log"
+    grep -q '^RESULT PASS: 20 cases,' "$build/green.log"
     nm -u "$build/present-green" > "$build/green.undefined-symbols.txt"
     if grep -q 'sce[A-Z]' "$build/green.undefined-symbols.txt"; then
         printf '%s\n' 'ERROR: a VitaSDK import escaped the host stubs.'

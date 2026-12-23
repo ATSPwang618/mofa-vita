@@ -325,7 +325,7 @@ impl WTex {
             if !self.atlases.contains_key(stem) && !waiting {
                 // jp_9A940 adds the language suffix; language-neutral atlases have none.
                 let lang = game.assets.ui_atlas(stem);
-                let name = if game.assets.allui.find_stem(&lang).is_some() { lang } else { stem.to_string() };
+                let name = if game.assets.has_ui_atlas(&lang) { lang } else { stem.to_string() };
                 match game.assets.ui_textures(r, &name) {
                     Ok(v) => { self.atlases.insert(stem, v.into_iter().map(|(_, t)| t).collect()); }
                     Err(e) => {

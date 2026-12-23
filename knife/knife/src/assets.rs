@@ -413,6 +413,7 @@ pub struct Assets {
     #[cfg(target_os = "vita")]
     save_thumbs: Option<Arc<Archive>>,
     pub allui: Arc<Archive>,
+    japanese_ui: Option<Arc<Archive>>,
     pub tables: ExeTables,
     image_index: HashMap<String, usize>,
     pub scenes: SceneArchive,
@@ -577,6 +578,14 @@ impl Assets {
         let languages = Self::sysmes_file(&allui, build).map_or(1, |d| sysmes_u32(&d, 0).unwrap_or(1).max(1) as usize);
         let language_profile = crate::languages::Profile::load(romfs)?;
         if language_profile.is_some() { anyhow::ensure!(languages == 2, "language profile/resource count mismatch"); }
+        let ja_root = romfs.with_file_name("language-ja-ui");
+        let japanese_ui = if language_profile.as_ref().is_some_and(|profile| profile.japanese.is_some())
+            && ja_root.is_dir()
+        {
+            Some(Arc::new(Archive::open_file(&ja_root, "allui_ja").context("opening Japanese UI archive")?))
+        } else {
+            None
+        };
         let mut a = Self {
             romfs: romfs.to_path_buf(),
             #[cfg(target_os = "vita")]
@@ -586,6 +595,7 @@ impl Assets {
             language: usize::MAX,
             languages,
             language_profile,
+            japanese_ui,
             text: ScriptText::parse(&script_text, 0)?,
             script_text,
             #[cfg(target_os = "vita")]
@@ -769,7 +779,10 @@ impl Assets {
         if language == self.language && !self.text.is_empty() {
             return Ok(false);
         }
-        self.text = ScriptText::parse(&self.script_text, self.language_slot(language))?;
+        self.text = match self.japanese_addon(language) {
+            Some(japanese) => japanese.text(),
+            None => ScriptText::parse(&self.script_text, self.language_slot(language))?,
+        };
         self.language = language;
         #[cfg(target_os="vita")]
         self.reset_image_needed_context();
@@ -2091,9 +2104,15 @@ impl Assets {
 
     /// Load a UI texture atlas (BNTX in allui) by entry stem; returns all textures by name.
     pub fn ui_textures(&self, r: &Renderer, stem: &str) -> Result<Vec<(String, TexRef)>> {
-        let i = self.allui.find_stem(stem).with_context(|| format!("{stem} not in allui"))?;
+        let archive = self.japanese_ui.as_ref().filter(|archive| archive.find_stem(stem).is_some())
+            .unwrap_or(&self.allui);
+        let i = archive.find_stem(stem).with_context(|| format!("{stem} not in allui"))?;
         #[cfg(target_os = "vita")]
-        if let Some(cached) = self.ui_atlases.borrow().get(&i)
+        let is_base = Arc::ptr_eq(archive, &self.allui);
+        #[cfg(target_os = "vita")]
+        let cache_key = if is_base { i } else { self.allui.entries().len() + i };
+        #[cfg(target_os = "vita")]
+        if let Some(cached) = self.ui_atlases.borrow().get(&cache_key)
             && cached.first().is_some_and(|(_, tex)| r.owns_texture(tex))
         {
             return Ok(cached.clone());
@@ -2103,8 +2122,8 @@ impl Assets {
         let shared_atlas = knife_perf::optimizations::enabled(knife_perf::optimizations::SHARED_ATLAS);
         #[cfg(target_os = "vita")]
         #[cfg(target_os = "vita")]
-        let indexed = if shared_atlas || atlas_index::find(knife_platform_vita::audit::ASSET_MANIFEST,
-            i, &self.allui.entries()[i]).is_some_and(|atlas| atlas.direct) {
+        let indexed = if is_base && (shared_atlas || atlas_index::find(knife_platform_vita::audit::ASSET_MANIFEST,
+            i, &self.allui.entries()[i]).is_some_and(|atlas| atlas.direct)) {
             if let Some(result) = self.indexed_ui_textures(r, i) { out = result?; true } else { false }
         } else { false };
         #[cfg(not(target_os = "vita"))]
@@ -2112,10 +2131,10 @@ impl Assets {
         if !indexed {
         #[cfg(target_os = "vita")]
         let data = if shared_atlas {
-            self.atlas_cache.whole(Arc::clone(&self.allui), i)?
-        } else { ByteView::owned(self.allui.read(i)?) };
+            self.atlas_cache.whole(Arc::clone(archive), i)?
+        } else { ByteView::owned(archive.read(i)?) };
         #[cfg(not(target_os = "vita"))]
-        let data = self.allui.read(i)?;
+        let data = archive.read(i)?;
 
         if compact::is_atlas(&data) {
             for (name, image) in compact::parse_atlas(&data)? {
@@ -2140,7 +2159,7 @@ impl Assets {
                     anyhow::ensure!(offset.checked_add(image.len()).is_some_and(|end| end <= data.len()),
                         "KATL image outside atlas entry");
                     let len = image.len();
-                    let archive = Arc::clone(&self.allui);
+                    let archive = Arc::clone(archive);
                     if shared_atlas {
                         let cache = Arc::clone(&self.atlas_cache);
                         let load = Rc::new(move || cache.range(archive.clone(), i, offset, len));
@@ -2155,7 +2174,7 @@ impl Assets {
                         continue;
                     }
                     let stage = Arc::clone(&self.byte_stage);
-                    let key = byte_stage_key(&self.allui.name, i, offset, len);
+                    let key = byte_stage_key(&archive.name, i, offset, len);
                     // Start the read now: the atlas is usually sampled frames later, so the
                     // worker finishes long before the texture is prepared.
                     stage.request(key, Arc::clone(&archive), i, offset, len);
@@ -2238,7 +2257,7 @@ impl Assets {
             .collect();
         out.extend(aliases);
         #[cfg(target_os = "vita")]
-        self.ui_atlases.borrow_mut().insert(i, out.clone());
+        self.ui_atlases.borrow_mut().insert(cache_key, out.clone());
         Ok(out)
     }
 
@@ -2302,15 +2321,17 @@ impl Assets {
         // A language's table is parsed once: the config screen used to ask again every
         // frame, and a failed parse re-read the file each time.
         let slot = self.language_slot(lang);
-        if let Some(v) = self.sysmes_cache.borrow().get(&slot) { return v.clone(); }
-        let waiting = self.sysmes_retry.borrow().get(&slot).is_some_and(|at| {
+        let archive = if self.has_japanese_ui(lang) { self.japanese_ui.as_ref().unwrap() } else { &self.allui };
+        let key = if Arc::ptr_eq(archive, &self.allui) { slot } else { self.languages };
+        if let Some(v) = self.sysmes_cache.borrow().get(&key) { return v.clone(); }
+        let waiting = self.sysmes_retry.borrow().get(&key).is_some_and(|at| {
             at.elapsed() < std::time::Duration::from_millis(500)
         });
         if waiting { return Vec::new(); }
         let parse = || -> Option<Vec<String>> {
-            let d = Self::sysmes_file(&self.allui, self.build)?;
+            let d = Self::sysmes_file(archive, self.build)?;
             let n = sysmes_u32(&d, 4)? as usize;
-            let table = sysmes_u64(&d, 0x10 + 8 * self.language_slot(lang))?;
+            let table = sysmes_u64(&d, 0x10 + 8 * slot)?;
             let mut v = (0..n)
                 .map(|i| {
                     let o = sysmes_u64(&d, table + 8 * i)?;
@@ -2327,11 +2348,11 @@ impl Assets {
         };
         match parse() {
             Some(v) => {
-                self.sysmes_cache.borrow_mut().insert(slot, v.clone());
+                self.sysmes_cache.borrow_mut().insert(key, v.clone());
                 v
             }
             None => {
-                self.sysmes_retry.borrow_mut().insert(slot, std::time::Instant::now());
+                self.sysmes_retry.borrow_mut().insert(key, std::time::Instant::now());
                 Vec::new()
             }
         }
@@ -2341,7 +2362,8 @@ impl Assets {
     /// i16 count, then from byte 8 per language `count` cells of i16 x0 y0 x1 y1).
     pub fn guide_words(&self) -> Vec<[u16; 4]> {
         let parse = || -> Option<Vec<[u16; 4]>> {
-            let d = self.allui.read(self.allui.find_stem("CONTHELP_TXT_UV")?).ok()?;
+            let archive = if self.has_japanese_ui(self.language) { self.japanese_ui.as_ref()? } else { &self.allui };
+            let d = archive.read(archive.find_stem("CONTHELP_TXT_UV")?).ok()?;
             let n = i16::from_le_bytes(d.get(0..2)?.try_into().ok()?).max(0) as usize;
             let base = 8 + 8 * n * self.language_slot(self.language);
             (0..n)
@@ -2357,7 +2379,38 @@ impl Assets {
     /// A system atlas of the game language (jp_9A940: the object table's `name.nxgz` becomes
     /// `name_<language folder>.nxgz`, found case-insensitively; SELECT_PARTS_JA alone is named in full).
     pub fn ui_atlas(&self, stem: &str) -> String {
-        format!("{stem}_{}", self.language_folder().to_ascii_uppercase())
+        let folder = if self.japanese_addon(self.language).is_some() {
+            let japanese = format!("{stem}_JA");
+            if self.japanese_ui.as_ref().is_some_and(|archive| archive.find_stem(&japanese).is_some()) {
+                return japanese;
+            }
+            "en"
+        } else {
+            self.language_folder()
+        };
+        format!("{stem}_{}", folder.to_ascii_uppercase())
+    }
+
+    pub fn has_ui_atlas(&self, stem: &str) -> bool {
+        self.allui.find_stem(stem).is_some()
+            || self.japanese_ui.as_ref().is_some_and(|archive| archive.find_stem(stem).is_some())
+    }
+
+    pub fn has_japanese_ui(&self, language: usize) -> bool {
+        self.japanese_addon(language).is_some() && self.japanese_ui.is_some()
+    }
+
+    pub fn japanese_addon(&self, language: usize) -> Option<&crate::languages::Japanese> {
+        if language != 0 { return None; }
+        self.language_profile.as_ref()?.japanese.as_ref()
+    }
+
+    pub fn story_font_data(&self) -> Result<Vec<u8>> {
+        if let Some(japanese) = self.japanese_addon(self.language) {
+            return japanese.font();
+        }
+        let path = self.font_path("").with_context(|| format!("no font in {}", self.language_folder()))?;
+        knife_assets::read(&path).with_context(|| format!("reading {}", path.display()))
     }
 
     /// sub_AB0F0: the first file of the language's font folder `<folder><suffix>` (suffix "" the story text,
@@ -2376,10 +2429,17 @@ impl Assets {
     /// without font files.
     fn font_metrics(&self) -> (sfnt::SetMetrics, sfnt::SetMetrics) {
         use knife_core::format::{bffnt, bfttf};
-        let read = |p: PathBuf| knife_assets::read(p).ok().map(|d| bfttf::decode(&d).unwrap_or(d));
+        let read = |suffix: &str| {
+            let data = if suffix.is_empty() {
+                self.story_font_data().ok()?
+            } else {
+                knife_assets::read(self.font_path(suffix)?).ok()?
+            };
+            Some(bfttf::decode(&data).unwrap_or(data))
+        };
         let set = |suffixes: &[&str]| {
             let m: Vec<sfnt::Metrics> =
-                suffixes.iter().filter_map(|s| self.font_path(s)).filter_map(read).filter_map(|d| sfnt::metrics(&d)).collect();
+                suffixes.iter().filter_map(|s| read(s)).filter_map(|d| sfnt::metrics(&d)).collect();
             sfnt::set_metrics(&m, crate::text::BASE_SIZE)
         };
         let ex = knife_assets::read(self.romfs.join("exfont_nx01.bffnt"))

@@ -137,11 +137,15 @@ impl Cache {
             }
             ids.len()
         };
+        let uncached = pair.each_ref().map(|target| !self.owns_texture(&target.tex));
+        let uncached_count = uncached.iter().filter(|&&is_uncached| is_uncached).count();
         // Make room in the existing budget, preferring obsolete result keys.
         loop {
             let missing = (0..2).map(|k| unique[k].len().saturating_sub(available(&self.entries, k)))
                 .sum::<usize>();
-            if self.entries.len() + missing <= memory_budget::GPU_GROUP_ENTRIES { break; }
+            let reserved = missing + uncached_count;
+            if self.entries.len() + reserved <= memory_budget::GPU_GROUP_ENTRIES
+                && self.bytes() + reserved * bytes <= memory_budget::GPU_GROUP_BYTES { break; }
             let victim = self.entries.iter().enumerate().filter(|(_, e)| {
                 let k = e.key[0] as usize;
                 identity(&e.target) != identity(&pair[k])
@@ -153,6 +157,11 @@ impl Cache {
         }
         for k in 0..2 {
             let missing = unique[k].len().saturating_sub(available(&self.entries, k));
+            // A cache hit can replace the persistent pair before a later miss.
+            // Keep every uncached target counted by preflight available to that miss.
+            if uncached[k] {
+                self.spares.push((k, clone_target(&pair[k]), bytes));
+            }
             for _ in 0..missing {
                 if !r.vita_prepare_cache_allocation(enc, upcoming, bytes).unwrap_or(false) {
                     self.finish_retained(); return None;
@@ -207,6 +216,7 @@ impl Cache {
             self.publish_bytes();
             return;
         }
+        let batched = key.is_some();
         let key = key.unwrap_or_else(|| Self::key(pair, kind, quads, clip, opaque));
         if let Some(e) = self.entries.iter_mut().find(|e| e.key == key
             && e.version == e.target.tex.render_identity()
@@ -232,14 +242,14 @@ impl Cache {
         let current = identity(&pair[kind]);
         let other = identity(&pair[1 - kind]);
         let mut replacement = None;
-        if self.retained.contains(&current) || self.entries.iter().any(|e| identity(&e.target) == current) {
+        if batched || self.entries.iter().any(|e| identity(&e.target) == current) {
             // Preserve a previous result only within the shared bounded cache.
             // Under pressure recycle an existing owner rather than upload/copy.
             let room = self.entries.len() < memory_budget::GPU_GROUP_ENTRIES
                 && self.bytes().saturating_add(bytes) <= memory_budget::GPU_GROUP_BYTES;
             if let Some(index) = self.spares.iter().position(|s| s.0 == kind) {
                 replacement = Some(self.spares.swap_remove(index).1);
-            } else if self.retained.is_empty() && room
+            } else if !batched && room
                 && r.vita_cache_headroom().is_ok_and(|n| n >= bytes + ALLOCATION_SPARE) {
                 replacement = r.try_create_scene_target(pair[kind].tex.width,
                     pair[kind].tex.height, if kind == 0 { "group pixel" } else { "group mask" }).ok();
@@ -248,7 +258,7 @@ impl Cache {
                 if let Some(index) = self.entries.iter().enumerate()
                     .filter(|(_, e)| identity(&e.target) != other
                         && !self.retained.contains(&identity(&e.target))
-                        && (self.retained.is_empty() || e.key[0] == kind as u64))
+                        && (!batched || e.key[0] == kind as u64))
                     .min_by_key(|(_, e)| e.last_use).map(|(i, _)| i)
                 {
                     replacement = Some(self.remove(index).target);

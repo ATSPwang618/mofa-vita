@@ -72,6 +72,13 @@ impl Movie {
     pub fn uv_rect(&self) -> [f32; 4] { [0.0, 0.0, 1.0, 1.0] }
     fn failed(&mut self, error: impl std::fmt::Display) {
         tracing::error!("movie owner/cache failure: {error}");
+        if knife_perf::enabled() {
+            let mut detail = String::new();
+            knife_perf::json_string(&mut detail, &error.to_string());
+            let _ = knife_platform_vita::audit::console(&format!(
+                "{{\"kind\":\"movie_failure\",\"has_frame\":{},\"detail\":{detail}}}\n", self.has_frame,
+            ));
+        }
         self.session.cancel(); self.finished = true; self.starting = None; self.audio = None; self.fading_in = false;
     }
     fn cache_frame(&mut self, r: &Renderer, frame: owner::Frame) -> Result<()> {

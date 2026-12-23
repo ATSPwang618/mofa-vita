@@ -1653,6 +1653,14 @@ impl Renderer {
     }
 
     #[cfg(target_os = "vita")]
+    pub fn vita_finish_ui_reload(&self) -> Result<()> {
+        self.device.call(|g| {
+            g.reclaim_retired(true)?;
+            g.trim_texture_pages()
+        })
+    }
+
+    #[cfg(target_os = "vita")]
     pub fn vita_cdram_mapped_bytes(&self) -> Result<u32> {
         self.device.call(|g| g.stats().map(|stats| stats.cdram_mapped_bytes))
     }

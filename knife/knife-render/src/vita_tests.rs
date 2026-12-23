@@ -3054,6 +3054,33 @@ fn retained_group_batch_preserves_every_rgba8_node_and_dynamic_pair_while_reduci
 }
 
 #[test]
+fn retained_group_cache_hit_keeps_the_uncached_pair_for_later_misses() {
+    let _options = OptimizationScope::set(knife_perf::optimizations::GROUP_FUSED | knife_perf::optimizations::PS_FETCH);
+    let (mut r, control) = setup();
+    control.borrow_mut().shader_capabilities = (1 << 15) | (1 << 19) | (1 << 23);
+    let stage = r.create_scene_target(CANVAS_W, CANVAS_H, "stage");
+    let scratch = r.create_scene_target(CANVAS_W, CANVAS_H, "scratch");
+    let mut cache = group_cache::Cache::default();
+    let mut prior = ["cached pixel", "cached mask"].map(|s| r.create_scene_target(CANVAS_W, CANVAS_H, s));
+    let mut pair = ["group pixel", "group mask"].map(|s| r.create_scene_target(CANVAS_W, CANVAS_H, s));
+    let mut frame = group_batch_frame(&r, 0.0);
+    frame.truncate(8);
+
+    let mut previous = r.encoder();
+    let [_, group_batch::Draw::Pixel { quad: pixel, .. }, group_batch::Draw::Mask { quad: mask, .. }, ..]
+        = frame.as_slice() else { panic!("expected pixel and mask producers") };
+    cache.draw(&mut r, &mut previous, &mut prior, 0, true, std::slice::from_ref(pixel), true);
+    cache.draw(&mut r, &mut previous, &mut prior, 1, true, std::slice::from_ref(mask), true);
+
+    let initial_ids = pair.each_ref().map(|target| target.tex.render_identity().0);
+    let mut enc = r.encoder();
+    assert!(group_batch::render(&mut r, &mut enc, &stage, &mut pair, &scratch, &mut cache,
+        [0., 0., 0., 1.], frame, false));
+    assert_eq!(pair.each_ref().map(|target| target.tex.render_identity().0), initial_ids);
+    assert!(cache.bytes() <= knife_perf::memory_budget::GPU_GROUP_BYTES);
+}
+
+#[test]
 fn retained_group_batch_rejects_alias_inheritance_tail_and_admission_before_producer_recording() {
     let _options=OptimizationScope::set(knife_perf::optimizations::GROUP_FUSED|knife_perf::optimizations::PS_FETCH);
     let (mut r,control)=setup();control.borrow_mut().shader_capabilities=(1<<15)|(1<<19)|(1<<23);

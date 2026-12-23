@@ -242,6 +242,11 @@ impl Game {
                 // jp_B4540, then on into state 1
                 0 => t.state = 1,
                 1 => {
+                    // The player can close before `ready()` ever becomes true.
+                    // Retire the opening task so TOMW can resume the script.
+                    if !playing {
+                        return true;
+                    }
                     if ready {
                         t.frame = 0.0;
                         t.skip_req = false;

@@ -61,12 +61,16 @@ ux0:data/WitchontheHolyNight/assets/
 
 升级前请关闭游戏并备份存档。更新资源时只替换这三个文件，保留上级目录中的存档和设置。
 
+日文剧情和界面是独立补充资源：`language-ja.mrg` 与 `language-ja-ui/` 放在 `ux0:data/WitchontheHolyNight/` 下，与 `assets/` 同级。
+
+日文剧情和界面是独立补充资源：`language-ja.mrg` 与 `language-ja-ui/` 放在 `ux0:data/WitchontheHolyNight/` 下，与 `assets/` 同级。
+
 游戏中按 **L + □** 打开阅读与背触设置，剧情字号可调至 50%–150%。详见[安装与设置](doc/08-素材与安装.md)。
 
 ## 制作资源与构建引擎
 
-- [制作游戏资源](doc/10-Switch原版资源提取.md)：指南以合并游戏本体、更新和澄空 MOD 为例。
-- [生成并校验三个 PAK](vita_asset_pipeline/README.md)：在完整构建命令后加上 `--pak-after-build <目标目录>`，构建完成后自动打包并校验。
+- [制作游戏资源](doc/10-Switch原版资源提取.md)：说明日／港版共用程序的 1.0.2 输入、Title ID 和澄空 MOD 锁定文件。
+- [生成并校验三个 PAK](vita_asset_pipeline/README.md)：当前运行目录使用三卷 PAK；可从已验收资源单独打包，或在完整构建命令后加 `--pak-after-build <目标目录>`。
 - [构建配套 VPK](doc/03-构建与工具链.md)：使用 VitaSDK 和项目指定的 Rust 工具链，确保程序与资源清单匹配。
 
 三包已通过电脑端完整性校验、启动检查和归档及音频对照测试。实机视频播放、画面、性能与长期稳定性仍待验证。遇到问题请参阅[诊断与性能日志](doc/06-性能采集与分析.md)。

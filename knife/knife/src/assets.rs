@@ -1134,16 +1134,25 @@ impl Assets {
             38 => &["EXTRA_PARTS", "CG_PARTS"], 39 => &["EXTRA_PARTS", "SOUND_PARTS"],
             40 => &["ARCHIVE_PARTS", "ARCHTHUMB_PARTS"], _ => &[],
         };
-        let keep: Vec<_> = keep.iter().filter_map(|stem| self.vita_ui_source_index(stem).map(|atlas|atlas.index)).collect();
+        let mut archives = vec![(Arc::clone(&self.allui), 0)];
+        if let Some(japanese) = &self.japanese_ui {
+            archives.push((Arc::clone(japanese), self.allui.entries().len()));
+        }
         let mut released = 0;
         let mut cached = self.ui_atlases.borrow_mut();
-        for (index, entry) in self.allui.entries().iter().enumerate() {
-            let stem = entry.name.split('.').next().unwrap_or("").to_ascii_uppercase();
-            let extra = ["EXTRA_PARTS", "CG_PARTS", "SOUND_PARTS", "ARCHIVE_PARTS", "ARCHTHUMB_PARTS"]
-                .iter().any(|base| stem == *base || stem.strip_prefix(base).is_some_and(|tail|tail.starts_with('_')));
-            if extra && !keep.contains(&index) {
-                cached.remove(&index);
-                released += self.atlas_cache.discard_idle(&self.allui, index);
+        for (archive, cache_offset) in archives {
+            for (index, entry) in archive.entries().iter().enumerate() {
+                let stem = entry.name.split('.').next().unwrap_or("").to_ascii_uppercase();
+                let base_stem = stem.strip_suffix("_JA").unwrap_or(&stem);
+                let extra = ["EXTRA_PARTS", "CG_PARTS", "SOUND_PARTS", "ARCHIVE_PARTS", "ARCHTHUMB_PARTS"]
+                    .iter().any(|base| base_stem == *base || base_stem.strip_prefix(base).is_some_and(|tail|tail.starts_with('_')));
+                let retained = keep.iter().any(|base| {
+                    base_stem == *base || base_stem.strip_prefix(base).is_some_and(|tail| tail.starts_with('_'))
+                });
+                if extra && !retained {
+                    cached.remove(&(cache_offset + index));
+                    released += self.atlas_cache.discard_idle(&archive, index);
+                }
             }
         }
         released

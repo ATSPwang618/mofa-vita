@@ -8,6 +8,36 @@ use super::super::{H, Ui};
 use super::MASK;
 use crate::game::Game;
 
+#[derive(Clone, Copy)]
+pub(super) enum WaitOperation {
+    Save,
+    Load,
+    Copy,
+    Delete,
+    Language,
+}
+
+fn wait_message(operation: WaitOperation, language: usize) -> &'static str {
+    match (operation, language) {
+        (WaitOperation::Save, 0) => "セーブ中です",
+        (WaitOperation::Save, 1) => "Saving...",
+        (WaitOperation::Save, 2) => "正在保存存档，请稍候",
+        (WaitOperation::Load, 0) => "ロード中です",
+        (WaitOperation::Load, 1) => "Loading save...",
+        (WaitOperation::Load, 2) => "正在读取存档，请稍候",
+        (WaitOperation::Copy, 0) => "セーブデータをコピー中です",
+        (WaitOperation::Copy, 1) => "Copying save...",
+        (WaitOperation::Copy, 2) => "正在复制存档，请稍候",
+        (WaitOperation::Delete, 0) => "セーブデータを削除中です",
+        (WaitOperation::Delete, 1) => "Deleting save...",
+        (WaitOperation::Delete, 2) => "正在删除存档，请稍候",
+        (WaitOperation::Language, 0) => "言語を切り替えています...",
+        (WaitOperation::Language, 1) => "Changing language...",
+        (WaitOperation::Language, 2) => "正在切换语言，请稍候",
+        _ => "Please wait...",
+    }
+}
+
 #[derive(Default, Clone)]
 struct Slot {
     /// byte_67A548[128 + 4 slot]: 0 off, 1 opening, 2 open, 3 closing
@@ -42,6 +72,18 @@ impl Ui {
             .and_then(|&m| usize::try_from(m).ok())
             .and_then(|m| self.sysmes.get(m).cloned())
             .unwrap_or_default();
+        self.wp_open_message(msg, frames);
+    }
+
+    pub(super) fn wp_open_wait(&mut self, game: &Game, operation: WaitOperation) {
+        if self.sysmes.is_empty() {
+            self.sysmes = game.assets.sysmes();
+        }
+        self.wp_open_message(wait_message(operation, game.assets.language()).to_string(), 1200);
+        self.wp_hold();
+    }
+
+    fn wp_open_message(&mut self, msg: String, frames: i32) {
         let p = &mut self.w.popup;
         if !matches!(p.slots[p.cur].st, 0 | 3) {
             p.slots[p.cur].st = 3;

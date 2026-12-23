@@ -246,6 +246,7 @@ pub struct WConf {
     /// LODWORD(qword_638B08): the knob the pointer drags; HIDWORD: the language set last frame
     knob: i32,
     lang: i32,
+    pending_language: Option<(i16, bool)>,
     /// dword_638B20 / dword_638B24: the pointer x and the value where the knob drag started
     knob_x: i32,
     knob_v: i32,
@@ -421,6 +422,20 @@ impl Ui {
 
     /// sub_D700, one 60 Hz frame. Returns 1 once the screen is gone.
     pub(in crate::ui) fn wc_step(&mut self, game: &mut Game, r: &Renderer) -> i32 {
+        if let Some((word, reset_default)) = self.w.conf.pending_language {
+            if self.w.popup.busy != 1 {
+                self.w.conf.pending_language = None;
+                self.wc_language(game, r, word);
+                if reset_default {
+                    self.w.objs.help(118, false);
+                } else {
+                    // sub_D700 case 4 resets the per-message colour words after a language change.
+                    game.reset_colour_words();
+                }
+                self.wp_close();
+            }
+            return 0;
+        }
         // a language set last frame: the help of the arrow (dword_2EDCC0: the language row's choice) again
         if self.w.conf.lang >= 0 {
             let arrow = if self.w.conf.sel[2][4] != 0 { 115 } else { 114 };
@@ -1060,12 +1075,17 @@ impl Ui {
         }
         game.witch_config(self.file.config());
         if let Some(l) = language {
-            self.wc_language(game, r, l);
-            if rw == 6 {
-                self.w.objs.help(118, false);
+            if game.assets.resolve_language(l) != game.assets.language() {
+                self.w.conf.pending_language = Some((l, rw == 6));
+                self.wp_open_wait(game, super::popup::WaitOperation::Language);
             } else {
-                // sub_D700 case 4 resets the per-message colour words (a bubble's colour follows the language)
-                game.reset_colour_words();
+                self.wc_language(game, r, l);
+                if rw == 6 {
+                    self.w.objs.help(118, false);
+                } else {
+                    // sub_D700 case 4 resets the per-message colour words (a bubble's colour follows the language)
+                    game.reset_colour_words();
+                }
             }
         }
         if sound {

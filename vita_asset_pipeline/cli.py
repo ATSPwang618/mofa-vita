@@ -31,7 +31,22 @@ def main(default_project=None):
                         help='verify all three PAKs against the validated output')
     volumes.add_argument('--pak-after-build', type=Path, metavar='DIR',
                         help='also publish three native PAKs after a full asset build')
+    parser.add_argument('--pack-japanese', action='store_true',
+                        help='build Japanese story and UI add-ons from verified source exports')
+    parser.add_argument('--japanese-romfs', type=Path,
+                        help='extracted original Japanese Switch RomFS containing script_text.mrg and ja font')
+    parser.add_argument('--japanese-ui-export', type=Path,
+                        help='lossless Switch PNG export with manifest.json for Japanese UI')
     args=parser.parse_args()
+    if args.pack_japanese and (args.pack_pak or args.verify_pak or args.pak_after_build):
+        parser.error('--pack-japanese is a separate action from PAK publishing')
+    if args.pack_japanese and (args.check or args.sync_project or args.bind_project or args.setup
+            or args.setup_cuda or args.verify_samples or args.extract_only or args.gate):
+        parser.error('--pack-japanese cannot be combined with build/check/setup actions')
+    if args.pack_japanese and (not args.japanese_romfs or not args.japanese_ui_export):
+        parser.error('--pack-japanese requires --japanese-romfs and --japanese-ui-export')
+    if not args.pack_japanese and (args.japanese_romfs or args.japanese_ui_export):
+        parser.error('Japanese source options require --pack-japanese')
     if (args.pack_pak or args.verify_pak or args.pak_after_build) and (
             args.check or args.sync_project or args.bind_project or args.setup or args.setup_cuda
             or args.verify_samples or args.extract_only):
@@ -49,6 +64,16 @@ def main(default_project=None):
         from . import production_driver as current
         from .build_binding import synchronize
         work=args.work_dir.resolve();output=args.output.resolve();assets=output/'assets'
+        if args.pack_japanese:
+            from .build_binding import check
+            from . import japanese
+            check(args.project_dir.resolve(), assets)
+            inventory=current.validate(assets)['physical_inventory']
+            japanese.pack(assets, args.japanese_romfs.resolve(strict=True),
+                          args.japanese_ui_export.resolve(strict=True), output, inventory,
+                          project / 'tools' / 'pack-vita-japanese.py',
+                          project / 'tools' / 'pack-vita-japanese-ui.py')
+            return 0
         if args.pack_pak or args.verify_pak:
             from . import pak
             from .build_binding import check

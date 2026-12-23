@@ -61,12 +61,14 @@ ux0:data/WitchontheHolyNight/assets/
 
 Before upgrading, close the game and back up your saves. When updating assets, replace only the three PAK files. Keep saves and settings in the parent directory.
 
+Japanese story and UI data are separate add-ons: place `language-ja.mrg` and `language-ja-ui/` beside `assets/` under `ux0:data/WitchontheHolyNight/`.
+
 Press **L + Square** for reading and rear-touch settings. Story text scales from 50% to 150%. See [installation and settings](doc/08-素材与安装.md) for details.
 
 ## Preparing assets and building the engine
 
-- [Prepare game assets](doc/10-switch-asset-extraction.en.md): the guide uses the base game, update and Chengkong MOD as its example.
-- [Build and verify the three PAKs](vita_asset_pipeline/README.md): append `--pak-after-build <destination>` to the full build command to package and verify the assets automatically.
+- [Prepare game assets](doc/10-switch-asset-extraction.en.md): supported Japan/Hong Kong 1.0.2 (`v131072`) inputs, Title IDs and locked Chengkong MOD files.
+- [Build and verify the three PAKs](vita_asset_pipeline/README.md): the runtime uses three PAK volumes. Package a validated delivery separately, or append `--pak-after-build <destination>` to a full asset build.
 - [Build the matching VPK](doc/03-构建与工具链.md): use VitaSDK and the project's pinned Rust toolchain with the matching asset manifest.
 
 The three PAKs passed host-side integrity and startup checks, plus archive and audio comparisons. Video playback, rendering, performance and long sessions still need testing on a Vita. See [diagnostics and device logs](doc/06-性能采集与分析.md) for troubleshooting.

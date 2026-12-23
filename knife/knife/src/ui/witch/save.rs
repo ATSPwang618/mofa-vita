@@ -358,10 +358,13 @@ impl Ui {
                 if self.w.popup.busy != 0 {
                     return 0;
                 }
-                // "セーブ中です" held for 30 frames at least, the record written (sub_353B0, sub_2F560(2),
-                // jp_B6520) and the cooldown set (jp_40E70(180))
-                self.wp_open(game, 159, 1200);
-                self.wp_hold();
+                self.wp_open_wait(game, super::popup::WaitOperation::Save);
+                self.w.save.st = 33;
+            }
+            33 => {
+                if self.w.popup.busy == 1 {
+                    return 0;
+                }
                 self.w.save.wait = 30;
                 let n = self.w.save.target;
                 let ok = game.save_data().is_some_and(|d| match self.write_record(game, n, &d) {
@@ -419,8 +422,7 @@ impl Ui {
                     return 0;
                 }
                 if self.w.dlg.answer == 0 {
-                    self.wp_open(game, 160, 480);
-                    self.wp_hold();
+                    self.wp_open_wait(game, super::popup::WaitOperation::Load);
                     self.w.save.st = 18;
                 } else {
                     self.w.save.st = 2;
@@ -463,8 +465,13 @@ impl Ui {
                 if self.w.popup.busy != 0 {
                     return 0;
                 }
-                self.wp_open(game, 164, 1200);
-                self.wp_hold();
+                self.wp_open_wait(game, super::popup::WaitOperation::Delete);
+                self.w.save.st = 34;
+            }
+            34 => {
+                if self.w.popup.busy == 1 {
+                    return 0;
+                }
                 let n = self.w.save.target;
                 self.file.delete_record(n);
                 self.file.update_continue();
@@ -486,8 +493,13 @@ impl Ui {
                 if self.w.popup.busy != 0 {
                     return 0;
                 }
-                self.wp_open(game, 163, 1200);
-                self.wp_hold();
+                self.wp_open_wait(game, super::popup::WaitOperation::Copy);
+                self.w.save.st = 35;
+            }
+            35 => {
+                if self.w.popup.busy == 1 {
+                    return 0;
+                }
                 let (n, (sp, ss)) = (self.w.save.target, self.w.save.src);
                 if let Some(rec) = self.file.record((sp * 20 + ss) as usize).map(<[u8]>::to_vec) {
                     self.file.set_record(n, &rec);

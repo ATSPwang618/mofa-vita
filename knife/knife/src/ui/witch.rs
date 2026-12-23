@@ -308,9 +308,17 @@ pub struct WTex {
 }
 
 impl WTex {
+    // The Vita English and Chengkong atlases carry identical conf_BG and conf_frame.
+    const VITA_CONFIG_BACKGROUNDS: [i32; 2] = [51, 495];
+
     pub fn load(&mut self, game: &Game, r: &Renderer, list: &[(i32, &'static str, usize)]) {
         for &(id, stem, idx) in list {
             self.ids.insert(id, (stem, idx));
+            if cfg!(target_os = "vita") && Self::VITA_CONFIG_BACKGROUNDS.contains(&id)
+                && self.map.contains_key(&id)
+            {
+                continue;
+            }
             let waiting = self.retry_after.get(stem).is_some_and(|at| {
                 at.elapsed() < std::time::Duration::from_millis(500)
             });
@@ -359,7 +367,8 @@ impl WTex {
     /// language file anew).
     pub fn relang(&mut self, game: &Game, r: &Renderer) {
         self.atlases.clear();
-        self.map.clear();
+        self.map.retain(|id, _| cfg!(target_os = "vita") && Self::VITA_CONFIG_BACKGROUNDS.contains(id));
+        self.retry_after.clear();
         let list: Vec<(i32, &'static str, usize)> = self.ids.iter().map(|(&id, &(stem, idx))| (id, stem, idx)).collect();
         self.load(game, r, &list);
     }

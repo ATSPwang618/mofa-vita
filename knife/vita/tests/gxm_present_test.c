@@ -198,6 +198,17 @@ static void successful_submission(uint32_t frames) {
     EXPECT(g.stats.frames == frames + 1 && trace_length == before_retry);
     report_case(before);
 }
+static void fast_forward_submission(void) {
+    KvGxm g;
+    reset(FAULT_NONE, &g, 17);
+    snprintf(case_name, sizeof(case_name), "fast-forward.finish-before-enqueue");
+    const unsigned before = failures;
+    EXPECT(present_frame(&g, 1) == 0);
+    EXPECT(strcmp(trace, "EFHQDSW") == 0);
+    EXPECT(g.front == 1 && g.back == 2 && g.stats.frames == 18);
+    EXPECT(queue_pending == 0);
+    report_case(before);
+}
 int main(void) {
     puts("HOST-ONLY GXM present fault injection; SDK calls are stubs, no GPU execution.");
     rejected_preconditions();
@@ -207,6 +218,7 @@ int main(void) {
             failed_submission(point, starting_frames[i]);
         successful_submission(starting_frames[i]);
     }
+    fast_forward_submission();
     printf("RESULT %s: %u cases, %u checks, %u failures; host submission state only\n",
         failures ? "FAIL" : "PASS", cases, checks, failures);
     return failures ? 1 : 0;

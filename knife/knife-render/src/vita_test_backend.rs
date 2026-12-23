@@ -598,7 +598,7 @@ impl Gxm {
         });
         Ok(())
     }
-    pub fn present_canvas(&mut self, id: &TextureId) -> Result<(), String> {
+    pub fn present_canvas_paced(&mut self, id: &TextureId, _paced: bool) -> Result<(), String> {
         if self.control.borrow().active.is_some() {
             return Err("mock present inside pass".into());
         }

@@ -32,7 +32,7 @@ unsafe extern "C" {
     fn kv_gxm_draw_effect(g: *mut c_void, vertices: *const Vertex, count: u32,
         shader: u32, blend: u32, textures: *const *const c_void, params: *const f32) -> i32;
     fn kv_gxm_copy_texture(g: *mut c_void, source: *const c_void, destination: *mut c_void) -> i32;
-    fn kv_gxm_present_canvas(g: *mut c_void, canvas: *const c_void) -> i32;
+    fn kv_gxm_present_canvas(g: *mut c_void, canvas: *const c_void, paced: u32) -> i32;
     fn kv_gxm_texture_read(g: *mut c_void, texture: *const c_void, data: *mut u8, capacity: u32) -> i32;
     fn kv_gxm_begin_batch(g: *mut c_void, basic_quads: u32, effect_vertices: u32) -> i32;
     fn kv_gxm_scene_plan(g: *mut c_void, target: *mut c_void,
@@ -524,9 +524,12 @@ impl Gxm {
         self.check(unsafe { kv_gxm_copy_texture(self.raw()?,source.as_ptr(),destination.as_ptr()) })
     }
     pub fn present_canvas(&mut self, canvas: &TextureId) -> Result<(), String> {
+        self.present_canvas_paced(canvas, false)
+    }
+    pub fn present_canvas_paced(&mut self, canvas: &TextureId, paced: bool) -> Result<(), String> {
         let canvas = self.texture(canvas)?;
         // SAFETY: owned texture, native submission checks scene and display lifetime.
-        let status = unsafe { kv_gxm_present_canvas(self.raw()?,canvas.as_ptr()) };
+        let status = unsafe { kv_gxm_present_canvas(self.raw()?, canvas.as_ptr(), u32::from(paced)) };
         if status < 0 { self.closing = true; }
         self.check(status)
     }

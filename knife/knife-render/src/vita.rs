@@ -2902,7 +2902,7 @@ impl Renderer {
         canvas: &RenderTarget,
         mut admit: impl FnMut(&mut dyn FnMut() -> Result<()>) -> Result<()>,
     ) -> Result<()> {
-        self.try_present_with_recovery(encoder, canvas, |operation, reason| {
+        self.try_present_with_recovery(encoder, canvas, false, |operation, reason| {
             if reason == FrameAdmissionReason::AllocationRetry { return Ok(false); }
             admit(operation).map(|_| true)
         })
@@ -2914,6 +2914,7 @@ impl Renderer {
         &mut self,
         mut encoder: CommandEncoder,
         canvas: &RenderTarget,
+        paced: bool,
         mut admit: impl FnMut(&mut dyn FnMut() -> Result<()>, FrameAdmissionReason) -> Result<bool>,
     ) -> Result<()> {
         self.check_encoder(&encoder)?;
@@ -2938,7 +2939,7 @@ impl Renderer {
             let id = canvas.tex.native.resident_id()?;
             #[cfg(target_os = "vita")]
             let present_start = std::time::Instant::now();
-            self.device.call(|g| g.present_canvas(&id))?;
+            self.device.call(|g| g.present_canvas_paced(&id, paced))?;
             #[cfg(target_os = "vita")]
             frame_metrics::add(&frame_metrics::PRESENT_US, present_start);
         }

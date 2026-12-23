@@ -2201,7 +2201,7 @@ impl Ui {
     /// language's (`Assets::shared_font_names`); falls back to the UI font (TsukuGo) when the assets dir has none.
     #[cfg(target_os = "vita")]
     pub fn warm_runtime_font(&mut self, game: &Game, r: &Renderer) {
-        // Fixed Chinese language: prepare the system font before interactive
+        // Prepare the selected language's system font before interactive
         // frames instead of doing file IO/CFF parsing in the first help draw.
         if self.font_sys.is_none() { self.font_sys = Self::sys_font(game, r); }
     }

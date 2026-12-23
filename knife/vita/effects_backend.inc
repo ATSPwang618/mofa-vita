@@ -1415,7 +1415,7 @@ int32_t kv_gxm_copy_texture(KvGxm *g, const KvGxmTexture *source, KvGxmTexture *
     kv_perf_end(KV_PERF_COPY_TRANSFER, copy_started, (uint64_t)source->width * source->height * source->bpp, 0);
     return 0;
 }
-static int32_t present_canvas_inner(KvGxm *g, const KvGxmTexture *canvas) {
+static int32_t present_canvas_inner(KvGxm *g, const KvGxmTexture *canvas, uint32_t paced) {
     if (!active(g) || g->scene_open || !texture_owned(g,canvas) || canvas->bpp != 4) return KV_STATE;
     CHECK(g, effects_ensure(g));
     const KvGxmTexture *read[1] = {canvas};
@@ -1425,11 +1425,11 @@ static int32_t present_canvas_inner(KvGxm *g, const KvGxmTexture *canvas) {
        Use the existing five-instruction basic FS and its matching vertex ABI. */
     CHECK(g, kv_gxm_draw_quad(g, canvas, (float[]){0,0,WIDTH,CONTENT_H},
         (float[]){0,0,1,1}, (float[]){1,1,1,1}, 0));
-    return kv_gxm_present(g);
+    return present_frame(g, paced);
 }
-int32_t kv_gxm_present_canvas(KvGxm *g, const KvGxmTexture *canvas) {
+int32_t kv_gxm_present_canvas(KvGxm *g, const KvGxmTexture *canvas, uint32_t paced) {
     const uint64_t started = kv_perf_begin();
-    const int result = present_canvas_inner(g, canvas);
+    const int result = present_canvas_inner(g, canvas, paced);
     kv_perf_end(KV_PERF_PRESENT_TOTAL, started, 0, result < 0);
     return result;
 }

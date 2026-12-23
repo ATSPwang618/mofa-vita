@@ -2,7 +2,8 @@
 
 基于 [AuroraWright/knife](https://github.com/AuroraWright/knife) 0.9.4。
 Vita 后端使用原生 GXM，960×540 画布居中显示到 960×544；
-Vita 固定澄空中文，桌面 WGPU 后端保留作开发对照。
+Vita 默认使用澄空中文，可在设置的文字页切换英文，退出设置时保存语言选择。
+桌面 WGPU 后端保留作开发对照。
 
 | 目录 | 职责 |
 |---|---|

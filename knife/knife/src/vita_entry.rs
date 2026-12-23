@@ -114,8 +114,7 @@ impl PerfLog {
         let header = header.trim_end().strip_suffix('}').expect("header object").to_owned()
             + &format!(concat!(",\"logger_transport\":\"bounded-worker-v1\",\"audit_bank_policy\":\"changed-cumulative-v1\",",
                 "\"previous_console_scope\":\"main collect/enqueue; printf is console_worker_last_us\",",
-                "\"language_fixed\":{},\"cache_budgets\":{{\"cpu_source\":{},\"cpu_graded\":{},\"cpu_grade_base\":{},\"cpu_sound\":{},\"cpu_sound_prepare\":{},\"cpu_sound_pins\":{},\"gpu_resource\":{},\"gpu_text\":{},\"gpu_text_entries\":{},\"gpu_group\":{},\"gpu_target_ring\":{},\"gpu_movie_frame\":{},\"gpu_total_with_jpeg\":109051904}}}}\n"),
-                2,
+                "\"language_fixed\":null,\"cache_budgets\":{{\"cpu_source\":{},\"cpu_graded\":{},\"cpu_grade_base\":{},\"cpu_sound\":{},\"cpu_sound_prepare\":{},\"cpu_sound_pins\":{},\"gpu_resource\":{},\"gpu_text\":{},\"gpu_text_entries\":{},\"gpu_group\":{},\"gpu_target_ring\":{},\"gpu_movie_frame\":{},\"gpu_total_with_jpeg\":109051904}}}}\n"),
                 knife_perf::memory_budget::CPU_SOURCE_BYTES, knife_perf::memory_budget::CPU_GRADED_BYTES,
                 knife_perf::memory_budget::CPU_GRADE_BASE_BYTES, knife_perf::memory_budget::CPU_SOUND_BYTES,
                 knife_perf::memory_budget::CPU_SOUND_PREPARE_BYTES, knife_perf::memory_budget::CPU_SOUND_PREPARED_BYTES,
@@ -370,7 +369,6 @@ pub fn run() -> Result<()> {
 
 fn run_game(log: &mut DevLog) -> Result<()> {
     install_panic_hook();
-    savedata::set_language_override(2);
     let limit = if option_env!("KNIFE_VITA_DEV_DIAGNOSTICS") == Some("1") {
         option_env!("KNIFE_VITA_DEV_MAX_FRAMES").and_then(|v| v.parse::<u64>().ok()).filter(|v| *v > 0)
     } else { None };
@@ -457,7 +455,7 @@ fn run_game(log: &mut DevLog) -> Result<()> {
     let build = assets::detect_build(&assets_dir);
     assets::select_build(build);
     save::set_file(save::default_file(build));
-    savedata::set_system_language(1); // English default; save/profile resolves English and Chengkong.
+    savedata::set_system_language(assets::system_language(build));
     let nso = assets::exe_tables(build)?;
     let language = savedata::SaveFile::load().language();
     let assets = assets::Assets::open(&assets_dir, &nso, language)

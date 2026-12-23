@@ -739,8 +739,10 @@ pub fn set_system_language(language: i16) {
 }
 
 /// `--language`: the config language word every load of the file starts with (-1: the file's own).
+#[cfg(not(target_os = "vita"))]
 static LANGUAGE_OVERRIDE: std::sync::atomic::AtomicI16 = std::sync::atomic::AtomicI16::new(-1);
 
+#[cfg(not(target_os = "vita"))]
 pub fn set_language_override(language: i16) {
     LANGUAGE_OVERRIDE.store(language, std::sync::atomic::Ordering::Relaxed);
 }
@@ -763,13 +765,11 @@ impl SaveFile {
 
     /// The config language word (sub_2DE70 resolves it, `Assets::resolve_language`).
     pub fn language(&self) -> i16 {
-        if cfg!(target_os = "vita") { return 2; }
         get_i16(&self.buf, lay().sys_config + language_at())
     }
 
     /// Set the config language word (the overseas config's language buttons, sub_2D910 state 10).
     pub fn set_language(&mut self, word: i16) {
-        let word = if cfg!(target_os = "vita") { 2 } else { word };
         put_i16(&mut self.buf, lay().sys_config + language_at(), word);
     }
 
@@ -837,12 +837,7 @@ impl SaveFile {
     /// an I/O/recovery failure while its existing public return type is `Self`.
     #[cfg(target_os = "vita")]
     pub fn try_load() -> Result<Self> {
-        let mut f = Self::load_vita_from(&Self::path())?.unwrap_or_else(Self::new);
-        let language = LANGUAGE_OVERRIDE.load(std::sync::atomic::Ordering::Relaxed);
-        if language >= 0 {
-            f.set_language(language);
-        }
-        Ok(f)
+        Ok(Self::load_vita_from(&Self::path())?.unwrap_or_else(Self::new))
     }
 
     #[cfg(any(target_os = "vita", test))]

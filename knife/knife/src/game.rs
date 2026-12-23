@@ -7505,7 +7505,8 @@ impl Game {
             #[cfg(target_os = "vita")]
             {
                 let canvas = RenderTarget { tex: self.canvas.tex.clone() };
-                r.try_present_with_recovery(enc, &canvas, |reserve, reason| {
+                let paced = self.skip || self.skip_mode || self.seek_node;
+                r.try_present_with_recovery(enc, &canvas, paced, |reserve, reason| {
                     if reason == knife_render::FrameAdmissionReason::AllocationRetry {
                         let released = self.vita_trim_pressure_caches();
                         let result = reserve();
@@ -7570,6 +7571,9 @@ impl Game {
                 if self.resource_error.is_none() { self.resource_event("failed", &format!("frame preparation: {error:#}")); }
                 self.resource_error = Some(format!("frame preparation: {error:#}"));
                 self.resource_pending = true;
+                self.skip = false;
+                self.skip_mode = false;
+                self.skip_blocked = true;
                 if let Some((scene, pc)) = self.load_first_present.take() {
                     self.resource_event_at("restore_failed", &format!("first frame: {error:#}"), scene, pc);
                 }

@@ -1286,7 +1286,7 @@ fn physical_pressure_escalates_to_game_caches_for_rgba_and_dxt_without_redecode(
         control.borrow_mut().events.clear();
         control.borrow_mut().fail_texture_allocations = usize::MAX;
         let mut recoveries = 0;
-        r.try_present_with_recovery(enc, &canvas, |operation, reason| {
+        r.try_present_with_recovery(enc, &canvas, false, |operation, reason| {
             if reason == FrameAdmissionReason::AllocationRetry {
                 recoveries += 1;
                 assert!(!control.borrow().events.iter().any(|e| matches!(e, Event::Present(_) | Event::Draw { .. })));

@@ -473,9 +473,16 @@ pub fn exe_tables(build: Build) -> Result<Nso> {
     })
 }
 
+/// Default language for a new or reset Vita configuration.
+#[cfg(target_os = "vita")]
+pub fn system_language(_build: Build) -> i16 {
+    2
+}
+
 /// sub_2DE00: the game language of the console's desired language (nn::oe::GetDesiredLanguage, limited to the
 /// languages the title declares; the Japanese build declares only Japanese): Japanese 0, Simplified Chinese 2,
 /// Traditional Chinese 3, any other language 1 (English). knife takes the host locale for the console's.
+#[cfg(not(target_os = "vita"))]
 pub fn system_language(build: Build) -> i16 {
     if build == Build::Japanese {
         return 0;
@@ -713,9 +720,6 @@ impl Assets {
 
     /// sub_2DE70: the game language for a config word (negative or past the data's languages: the system's).
     pub fn resolve_language(&self, word: i16) -> usize {
-        // This Vita distribution fixes the original Chinese ID (2); compact
-        // profile mapping still selects physical language slot1, never ID1.
-        if cfg!(target_os = "vita") { return 2; }
         if let Some(profile) = &self.language_profile {
             return profile.resolve(word, system_language(self.build));
         }
@@ -736,7 +740,6 @@ impl Assets {
     }
 
     pub fn next_language(&self, word: i16, forward: bool) -> i16 {
-        if cfg!(target_os = "vita") { return 2; }
         if let Some(profile) = &self.language_profile {
             return profile.cycle(self.resolve_language(word), forward);
         }

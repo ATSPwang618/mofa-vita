@@ -736,7 +736,7 @@ int32_t kv_gxm_draw_quad(KvGxm *g, const KvGxmTexture *t, const float rect[4],
     kv_perf_end(KV_PERF_DRAW_BASIC, started, 0, result < 0);
     return result;
 }
-int32_t kv_gxm_present(KvGxm *g) {
+static int32_t present_frame(KvGxm *g, uint32_t paced) {
     if (!active(g) || !g->scene_open || g->current_target) return KV_STATE;
     /* A failed submission may already have changed GPU/display ownership.
        Preserve the owner for teardown; never reuse an unconfirmed back buffer. */
@@ -746,6 +746,13 @@ int32_t kv_gxm_present(KvGxm *g) {
       SUBMIT(end_submitted_scene(g));
       kv_probe_add(&kv_gxm_timing_counters.end_scene_us, &kv_gxm_timing_counters.end_scene_calls, t0); }
     g->scene_open = 0;
+    if (paced) {
+        /* Complete texture-heavy skip frames before queueing scanout.
+           This also lets any older GPU-dependent callbacks make progress. */
+        const uint64_t t0 = kv_probe_now();
+        perf_finish(g->context, KV_PERF_FINISH_PRESENT_END);
+        kv_probe_add(&kv_gxm_timing_counters.finish_us, &kv_gxm_timing_counters.finish_calls, t0);
+    }
     SUBMIT(sceGxmPadHeartbeat(&g->surfaces[g->back], g->sync[g->back]));
     const DisplayData data = {g->display[g->back].base, &g->display_error};
     /* Retire scanout even when callback installation succeeds but its wait fails. */
@@ -754,12 +761,12 @@ int32_t kv_gxm_present(KvGxm *g) {
     /* Legacy A/B keeps its global drains. The asynchronous path has fragment
        completion, GPU scene dependencies, independently owned arena slots and
        bounded display-queue backpressure; AddEntry copies its callback payload. */
-    if (!async_submission(g)) {
+    if (!paced && !async_submission(g)) {
         const uint64_t t0 = kv_probe_now();
         perf_finish(g->context, KV_PERF_FINISH_PRESENT_END);
         kv_probe_add(&kv_gxm_timing_counters.finish_us, &kv_gxm_timing_counters.finish_calls, t0);
     }
-    if (!async_submission(g)) {
+    if (paced || !async_submission(g)) {
         const uint64_t t0 = kv_probe_now();
         SUBMIT(perf_display_finish());
         kv_probe_add(&kv_gxm_timing_counters.display_finish_us,
@@ -774,6 +781,9 @@ int32_t kv_gxm_present(KvGxm *g) {
     g->batch_active = 0;
     ++g->stats.frames;
     return 0;
+}
+int32_t kv_gxm_present(KvGxm *g) {
+    return present_frame(g, 0);
 }
 int32_t kv_gxm_dev_scanout_target(KvGxm *g, KvGxmTexture *t) {
     if (!active(g) || g->scene_open) return KV_STATE;

@@ -86,7 +86,7 @@ int32_t kv_gxm_set_blur_weights(KvGxm *g, float sigma, uint32_t half_taps,
 int32_t kv_gxm_draw_effect(KvGxm *g, const KvEffectVertex *vertices, uint32_t count,
     uint32_t shader, uint32_t blend, const KvGxmTexture *const textures[4], const float params[8]);
 int32_t kv_gxm_copy_texture(KvGxm *g, const KvGxmTexture *source, KvGxmTexture *destination);
-int32_t kv_gxm_present_canvas(KvGxm *g, const KvGxmTexture *canvas);
+int32_t kv_gxm_present_canvas(KvGxm *g, const KvGxmTexture *canvas, uint32_t paced);
 int32_t kv_gxm_timing(KvGxm *g, KvGxmTiming *out);
 int32_t kv_gxm_texture_read(KvGxm *g, const KvGxmTexture *texture, uint8_t *data, uint32_t capacity);
 /* Call once before a recorded batch, while no scene is open. Counts include

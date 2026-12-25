@@ -61,6 +61,8 @@ ux0:data/WitchontheHolyNight/assets/
 
 升级前请关闭游戏并备份存档。更新资源时只替换这三个文件，保留上级目录中的存档和设置。
 
+> **`CO-15008-4` 错误排查**：如果出现图中的“系统软件发生了严重的错误 (CO-15008-4)”，尤其是在向 SD 卡复制数据包或 VPK 后出现，请优先检查 SD 卡复制环节。复制中断、未完成或读写异常可能造成包内部分文件损坏，并引发该错误。请重新将完整的数据包和 `mofa-vita.vpk` 复制到 SD 卡，确认复制完整且没有报错，再重新安装 VPK 并复制数据包。若仍有错误，请到 [GitHub Issues](https://github.com/ATSPwang618/mofa-vita/issues) 反馈。
+
 日文剧情和界面是独立补充资源：`language-ja.mrg` 与 `language-ja-ui/` 放在 `ux0:data/WitchontheHolyNight/` 下，与 `assets/` 同级。
 
 日文剧情和界面是独立补充资源：`language-ja.mrg` 与 `language-ja-ui/` 放在 `ux0:data/WitchontheHolyNight/` 下，与 `assets/` 同级。

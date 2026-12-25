@@ -59,7 +59,7 @@ def check(path, title_id="KNIF00002", release=False):
         if package.read("eboot.bin")[:4] != b"SCE\0":
             raise ValueError("eboot is not a SELF")
         sfo = parse_sfo(package.read("sce_sys/param.sfo"))
-        for key, value in {"TITLE_ID": title_id, "APP_VER": "00.01",
+        for key, value in {"TITLE_ID": title_id, "APP_VER": "01.23",
                            "ATTRIBUTE2": expected_attribute2}.items():
             if sfo.get(key) != value:
                 raise ValueError(f"incorrect {key}: {sfo.get(key)!r}")

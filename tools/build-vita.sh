@@ -179,7 +179,7 @@ vita-elf-create "$OUTPUT/$BINARY.elf" "$OUTPUT/$BINARY.velf" > "$OUTPUT/elf-crea
 FSELF_ARGS=(-s)
 if [[ "$MODE" = game ]]; then FSELF_ARGS+=(-c); fi
 vita-make-fself "${FSELF_ARGS[@]}" "$OUTPUT/$BINARY.velf" "$OUTPUT/eboot.bin"
-vita-mksfoex -s TITLE_ID="$TITLE_ID" -s APP_VER=00.01 -d ATTRIBUTE2="${KNIFE_VITA_ATTRIBUTE2:-0}" \
+vita-mksfoex -s TITLE_ID="$TITLE_ID" -s APP_VER=01.23 -d ATTRIBUTE2="${KNIFE_VITA_ATTRIBUTE2:-0}" \
     "$TITLE" "$OUTPUT/param.sfo"
 python3 - "$ROOT/knife/vita/vendor/shacccg-ext" "$OUTPUT/SceShaccCgExt-NOTICE.txt" <<'WRITE_NOTICE'
 from pathlib import Path

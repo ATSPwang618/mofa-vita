@@ -13,7 +13,7 @@ export KNIFE_VITA_BUILD_KIND=release
 # resulting engine without embedding a Sony runtime compiler module.
 awk -v project="$ROOT" '/^vita-mksfoex / {exit} /^ROOT=/ {print "ROOT=\"" project "\"";next} {print}' tools/build-vita.sh | bash -s -- game release
 OUTPUT="$ROOT/.work/vita/game-release-540p"
-vita-mksfoex -s TITLE_ID=KNIF00540 -s APP_VER=00.01 -d ATTRIBUTE2=12 \
+vita-mksfoex -s TITLE_ID=KNIF00540 -s APP_VER=01.23 -d ATTRIBUTE2=12 \
     'Witch on the Holy Night' "$OUTPUT/param.sfo"
 python3 vita_asset_pipeline/packaging/finish_companion.py
 python3 tools/vita-build-receipt.py "$ROOT" "$OUTPUT" nightly-2026-05-28 armv7-sony-vita-newlibeabihf game
